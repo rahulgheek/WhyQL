@@ -88,8 +88,13 @@ export async function fetchCurrentUser(): Promise<MeResponse | null> {
     });
     if (res.ok) return await res.json();
     if (res.status !== 401 || attempt === 1) break;
-    if (!(await refreshTokens())) {
+    const outcome = await refreshTokens();
+    if (outcome === "dead") {
       logout();
+      return null;
+    }
+    if (outcome === "unavailable") {
+      // Backend restarting: keep the tokens; a later action can still refresh.
       return null;
     }
     token = getAccessToken();
@@ -130,9 +135,14 @@ export async function adoptPasswordInit(): Promise<void> {
     });
     if (res.ok) return;
     if (res.status === 401 && attempt === 0) {
-      if (!(await refreshTokens())) {
+      const outcome = await refreshTokens();
+      if (outcome === "dead") {
         logout();
         throw new AuthApiError("Session expired", "UNAUTHENTICATED");
+      }
+      if (outcome === "unavailable") {
+        // Backend restarting: tokens preserved, no forced logout.
+        throw new AuthApiError("Service is temporarily unreachable — try again in a moment", "UNAVAILABLE");
       }
       token = getAccessToken();
       if (!token) throw new AuthApiError("Session expired", "UNAUTHENTICATED");
@@ -155,9 +165,14 @@ export async function adoptPassword(code: string, password: string): Promise<voi
     });
     if (res.ok) return;
     if (res.status === 401 && attempt === 0) {
-      if (!(await refreshTokens())) {
+      const outcome = await refreshTokens();
+      if (outcome === "dead") {
         logout();
         throw new AuthApiError("Session expired", "UNAUTHENTICATED");
+      }
+      if (outcome === "unavailable") {
+        // Backend restarting: tokens preserved, no forced logout.
+        throw new AuthApiError("Service is temporarily unreachable — try again in a moment", "UNAVAILABLE");
       }
       token = getAccessToken();
       if (!token) throw new AuthApiError("Session expired", "UNAUTHENTICATED");

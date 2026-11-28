@@ -37,6 +37,192 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/* ── Landing (Stitch) theme tokens ─────────────────────────────────────────
+   Semantic colors from the Zyricon-style landing redesign. Namespaced and
+   only used by the marketing page; the app shell keeps its own palette. */
+@theme {
+  --color-surface: #051424;
+  --color-surface-dim: #051424;
+  --color-surface-bright: #2c3a4c;
+  --color-surface-variant: #273647;
+  --color-surface-container-lowest: #010f1f;
+  --color-surface-container-low: #0d1c2d;
+  --color-surface-container: #122131;
+  --color-surface-container-high: #1c2b3c;
+  --color-surface-container-highest: #273647;
+  --color-on-surface: #d4e4fa;
+  --color-on-surface-variant: #c7c4d7;
+  --color-inverse-surface: #d4e4fa;
+  --color-inverse-on-surface: #233143;
+  --color-outline: #908fa0;
+  --color-outline-variant: #464554;
+  --color-primary: #c0c1ff;
+  --color-on-primary: #1000a9;
+  --color-primary-container: #8083ff;
+  --color-on-primary-container: #0d0096;
+  --color-secondary: #d0bcff;
+  --color-on-secondary: #3c0091;
+  --color-secondary-container: #571bc1;
+  --color-on-secondary-container: #c4abff;
+  --color-tertiary: #4cd7f6;
+  --color-on-tertiary: #003640;
+  --color-tertiary-container: #009eb9;
+  --color-on-tertiary-container: #002f38;
+  --color-error-brand: #ffb4ab;
+  --color-on-error-brand: #690005;
+  --color-error-container-brand: #93000a;
+  --color-on-error-container-brand: #ffdad6;
+  --color-inverse-primary-brand: #494bd6;
+}
+
+/* Landing text-size tokens (Tailwind v4 emits text-* utilities for these). */
+@theme {
+  --text-code-sm: 12px;
+  --text-code-sm--line-height: 16px;
+  --text-code-md: 14px;
+  --text-code-md--line-height: 20px;
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 18px;
+  --text-body-md: 15px;
+  --text-body-md--line-height: 22px;
+  --text-body-lg: 17px;
+  --text-body-lg--line-height: 26px;
+  --text-label-sm: 11px;
+  --text-label-sm--line-height: 14px;
+  --text-label-sm--letter-spacing: 0.06em;
+  --text-label-md: 12px;
+  --text-label-md--line-height: 16px;
+  --text-label-md--letter-spacing: 0.04em;
+  --text-headline-sm: 18px;
+  --text-headline-sm--line-height: 24px;
+  --text-headline-sm--font-weight: 600;
+  --text-headline-md: 22px;
+  --text-headline-md--line-height: 28px;
+  --text-headline-md--letter-spacing: -0.01em;
+  --text-headline-lg: 36px;
+  --text-headline-lg--line-height: 44px;
+  --text-headline-lg--letter-spacing: -0.02em;
+  --text-display-hero: 56px;
+  --text-display-hero--line-height: 64px;
+  --text-display-hero--letter-spacing: -0.03em;
+  --text-display-hero--font-weight: 800;
+}
+
+/* ── Editorial landing theme ──────────────────────────────────────────────
+   White paper, cool ink, ocean blue and sky. A calm, modern palette for the
+   marketing page: product-documentation clarity, not neon-dashboard purple. */
+@theme {
+  --color-paper: #ffffff;
+  --color-paper-deep: #eef5fb;
+  --color-ink: #0a1f33;
+  --color-ink-soft: #5a7186;
+  --color-rule: #d9e6f2;
+  --color-forest: #0b3b63;
+  --color-forest-deep: #062a49;
+  --color-lime: #a9dcff;
+  --color-lime-soft: #d8efff;
+  --color-clay: #2f6f9e;
+  --color-night: #071d31;
+  --color-night-soft: #0d2a44;
+  --color-night-line: #1d4260;
+  --color-cream: #eaf4fd;
+  --color-cream-soft: #a9c3d7;
+  --color-sage: #6fc2e8;
+}
+
+/* Manrope is the landing's display voice; Inter carries the body. */
+.font-display {
+  font-family: var(--font-display), "Manrope", ui-sans-serif, system-ui,
+    -apple-system, "Segoe UI", sans-serif;
+}
+
+/* JetBrains Mono for the landing's code/label voice. */
+.font-code {
+  font-family: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, monospace;
+}
+
+/* The landing is a light page inside an otherwise dark app shell. */
+body:has(.landing) {
+  background: #ffffff;
+}
+html:has(.landing) {
+  color-scheme: light;
+}
+html:has(.landing)::-webkit-scrollbar-track {
+  background: #eef5fb;
+}
+html:has(.landing)::-webkit-scrollbar-thumb {
+  background: #c3d7e7;
+}
+html:has(.landing)::-webkit-scrollbar-thumb:hover {
+  background: #a8c3d9;
+}
+
+.landing ::selection {
+  background: #a9dcff;
+  color: #0a1f33;
+}
+
+/* A whisper of print grain over the whole page. Keeps flat areas from
+   feeling like a generated gradient. */
+.landing-grain::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  opacity: 0.018;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.65'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+
+/* Faint drafting grid for the deep-blue pipeline panel. */
+.dark-grid {
+  background-image:
+    linear-gradient(rgba(234, 244, 253, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(234, 244, 253, 0.06) 1px, transparent 1px);
+  background-size: 72px 72px;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-rise {
+  animation: rise 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Hide scrollbars on the stage-tab rail / horizontal strips (still scrollable). */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Material Symbols glyphs (Google-hosted variable font). */
+.material-symbols-outlined {
+  font-family: "Material Symbols Outlined";
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-feature-settings: "liga";
+  -webkit-font-smoothing: antialiased;
+}
+
 /* Dark theme applied everywhere — every page and card uses explicit dark
    surfaces so the app shell matches the dark marketing landing page. */
 

@@ -11,15 +11,19 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    setBusy(true);
     try {
       await authRegister(email, password);
       setSent(true);
     } catch (err: any) {
       setError(err.message || "Registration failed");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -104,9 +108,9 @@ export default function RegisterPage() {
           <button
             type="submit"
             className="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-medium hover:bg-indigo-500 hover:shadow-lg shadow-indigo-500/30 disabled:opacity-50 transition active:scale-95"
-            disabled={!email || !password}
+            disabled={!email || !password || busy}
           >
-            Register & Send OTP
+            {busy ? "Sending code…" : "Register & Send OTP"}
           </button>
         </form>
         <div className="my-6 flex items-center gap-3 text-xs text-slate-400">

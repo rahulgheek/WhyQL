@@ -48,9 +48,18 @@ async function privateFetch<T>(
         res.status,
       );
     }
-    if (!(await refreshTokens())) {
+    const outcome = await refreshTokens();
+    if (outcome === "dead") {
       clearTokens();
       throw new DatasourceApiError("Session expired", "UNAUTHENTICATED", 401);
+    }
+    if (outcome === "unavailable") {
+      // Backend restarting: tokens preserved; surface a retryable error.
+      throw new DatasourceApiError(
+        "Service is temporarily unreachable — try again in a moment",
+        "UNAVAILABLE",
+        503,
+      );
     }
     token = getAccessToken();
     if (!token) throw new DatasourceApiError("Session expired", "UNAUTHENTICATED", 401);

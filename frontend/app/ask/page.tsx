@@ -82,9 +82,11 @@ function AskPageContent() {
   const [activeSessionId, setActiveSessionId] = useState<string | null>(
     searchParams.get("session"),
   );
-  const [activeSessionTitle, setActiveSessionTitle] = useState<string | null>(
-    () => searchParams.get("session"),
-  );
+  // Title override; the fallback derives from the sidebar list (never let the
+  // raw session id leak into the UI).
+  const [activeSessionTitleOverride, setActiveSessionTitleOverride] = useState<
+    string | null
+  >(null);
   const [creatingSession, setCreatingSession] = useState(false);
   const [creatingError, setCreatingError] = useState("");
 
@@ -150,14 +152,21 @@ function AskPageContent() {
     setSessionPagesLoaded(0);
   }
 
-  // ── Transcript: switch sessions → clear, then merge pages (dedup by id) ────
+  // Resuming a saved thread auto-selects the data source it was asked on —
+  // the composer stays disabled ("Select a data source first") otherwise,
+  // which reads as "send is broken" on exactly the reopen-a-thread path.
   useEffect(() => {
-    setMessages([]);
-    setHistoryPagesLoaded(0);
-    setHasOlderMessages(false);
+    if (!activeSessionId || dataSourceId) return;
+    const active = sessions.find((s) => s.id === activeSessionId);
+    if (active?.dataSourceId) setDataSourceId(active.dataSourceId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeSessionId]);
+  }, [activeSessionId, sessions]);
 
+  // ── Transcript: merge pages (dedup by id) ──────────────────────────────────
+  // NOTE: activeSessionId also changes during the lazy session creation on
+  // the first send — clearing messages on that change wipes the bubbles the
+  // user just sent (the "send is broken" bug). Clears therefore happen only
+  // in the explicit openSession()/newChat() transitions below.
   const historyPage = (chatHistoryData as { chatMessages?: ChatMessagePageView } | undefined)
     ?.chatMessages;
   useEffect(() => {
@@ -196,14 +205,20 @@ function AskPageContent() {
     if (id === activeSessionId) return;
     setActiveSessionId(id);
     const known = sessions.find((s) => s.id === id);
-    setActiveSessionTitle(known?.title ?? null);
+    setActiveSessionTitleOverride(known?.title ?? null);
+    setMessages([]);
+    setHistoryPagesLoaded(0);
+    setHasOlderMessages(false);
     // Facets of the page above read ?session= — keep the URL shareable.
     router.replace(`/ask?session=${id}`, { scroll: false });
   }
 
   function newChat() {
     setActiveSessionId(null);
-    setActiveSessionTitle(null);
+    setActiveSessionTitleOverride(null);
+    setMessages([]);
+    setHistoryPagesLoaded(0);
+    setHasOlderMessages(false);
     setSendError("");
     setCreatingError("");
     backToPageZero();
@@ -217,7 +232,7 @@ function AskPageContent() {
     try {
       await renameChatSession({ variables: { id, title: next } });
       setSessions((prev) => prev.map((s) => (s.id === id ? { ...s, title: next } : s)));
-      if (id === activeSessionId) setActiveSessionTitle(next);
+      if (id === activeSessionId) setActiveSessionTitleOverride(next);
     } catch (err) {
       setSendError(err instanceof Error ? err.message : "Renaming the thread failed");
     }
@@ -271,7 +286,7 @@ function AskPageContent() {
           setCreatingError("Couldn't create a chat session — asking anyway.");
         } else {
           setActiveSessionId(sessionId);
-          setActiveSessionTitle(text.slice(0, 60));
+          setActiveSessionTitleOverride(text.slice(0, 60));
           router.replace(`/ask?session=${sessionId}`, { scroll: false });
         }
       }
@@ -335,7 +350,9 @@ function AskPageContent() {
             <div className="flex-1 min-w-0">
               <h1 className="text-sm font-semibold text-slate-100 truncate">
                 {activeSessionId
-                  ? activeSessionTitle || "Untitled thread"
+                  ? activeSessionTitleOverride
+                    ? activeSessionTitleOverride
+                    : (sessions.find((s) => s.id === activeSessionId)?.title ?? "Untitled thread")
                   : creatingSession
                     ? "Starting a new thread…"
                     : "New conversation"}

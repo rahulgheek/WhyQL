@@ -43,12 +43,15 @@ function createHttpFetch() {
     // Access token expired mid-session: rotate silently and retry once.
     // Concurrent 401s share a single refresh (no rotation race).
     const revived = await refreshOnce();
-    if (revived) {
+    if (revived === "ok") {
       const retry = await fetch(uri, withAuthHeaders(options));
       if (retry.status !== 401) return retry;
     }
-    // Refresh is dead (or the retry still bounced) — the session is gone.
-    handleSessionExpiredOnce();
+    if (revived === "dead") {
+      // Refresh is dead — the session is gone. "unavailable" leaves the
+      // tokens + page alone; the backend restarting must not log users out.
+      handleSessionExpiredOnce();
+    }
     return response;
   };
 }
@@ -88,8 +91,10 @@ async function maybeRecoverFromUnauthorized(error: unknown): Promise<void> {
     }
   }
   if (messages.length === 0) return;
-  // One shared rotation attempt; a dead refresh token means the session is over.
-  if (!(await refreshOnce())) {
+  // One shared rotation attempt; only a confirmed death ends the session —
+  // an "unavailable" outcome (backend restarting) keeps tokens for a retry.
+  const outcome = await refreshOnce();
+  if (outcome === "dead") {
     handleSessionExpiredOnce();
   }
 }
@@ -171,8 +176,9 @@ export function createApolloClient() {
 }
 
 async function recoverFromWsAuthFailure(): Promise<void> {
-  // One shared rotation attempt; a dead refresh token ends the session.
-  if (!(await refreshOnce())) {
+  // One shared rotation attempt; only a confirmed death ends the session.
+  const outcome = await refreshOnce();
+  if (outcome === "dead") {
     handleSessionExpiredOnce();
   }
 }

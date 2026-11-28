@@ -122,3 +122,32 @@ export function SheenButton({
     </Link>
   );
 }
+
+/**
+ * Copy-to-clipboard button for the landing's terminal snippet — shows a brief
+ * checkmark once the command is on the clipboard.
+ */
+export function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      aria-label="Copy command"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1600);
+        } catch {
+          /* clipboard unavailable — no-op */
+        }
+      }}
+      className="flex items-center gap-1.5 rounded-lg bg-surface-container-high px-3 py-1.5 font-code text-xs text-on-surface transition-colors hover:bg-surface-variant"
+    >
+      <span className="material-symbols-outlined text-[16px]">
+        {copied ? "check" : "content_copy"}
+      </span>
+      {copied ? "Copied" : "Copy"}
+    </button>
+  );
+}
