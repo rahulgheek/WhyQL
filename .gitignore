@@ -67,6 +67,7 @@ build/
 !backend/.env.example
 *.env
 *.pem
+.env
 
 # ──────────────────────────────────────────────────────────────
 #  Next.js / Node – Frontend

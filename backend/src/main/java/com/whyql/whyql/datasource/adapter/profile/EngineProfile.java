@@ -71,6 +71,15 @@ public interface EngineProfile {
     // Engines without namespaces (or without special needs) do nothing.
   }
 
+  /**
+   * Start a transaction the engine itself refuses to write in. The adapter
+   * calls this after {@code setAutoCommit(false)} and before the user query,
+   * then rolls the transaction back. Implementations must throw if read-only
+   * mode cannot be guaranteed — the adapter fails closed rather than running
+   * the query without engine enforcement.
+   */
+  void beginReadOnlyTransaction(Connection connection) throws Exception;
+
   /** Double-quoted identifier, quotes doubled inside (safe across engines). */
   static String quoteIdent(String identifier) {
     return "\"" + identifier.replace("\"", "\"\"") + "\"";

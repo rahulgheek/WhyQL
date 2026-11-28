@@ -3,10 +3,10 @@ package com.whyql.whyql.auth.store;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Optional;
-import java.util.UUID;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -14,23 +14,31 @@ import org.springframework.stereotype.Repository;
  * Key: whyql:refresh:{sha256(token)}, value: user ID, TTL 30 days.
  * SHA-256 is fine here because the token itself has 256 bits of entropy; the hash protects
  * the token in case Redis contents are exposed.
+ * Physical keys are mapped through {@link RedisKeySpace} (Cacheify namespace support).
+ * This is the DEFAULT transport; {@link HttpRefreshTokenStore} takes over when
+ * {@code cacheify.transport=http}.
  */
 @Repository
+@ConditionalOnProperty(
+    name = "cacheify.transport",
+    havingValue = "redis",
+    matchIfMissing = true)
 public class RedisRefreshTokenStore implements RefreshTokenStore {
 
   private static final String KEY_PREFIX = "whyql:refresh:";
   private static final Duration TTL = Duration.ofDays(30);
 
   private final StringRedisTemplate redis;
+  private final RedisKeySpace keySpace;
 
-  public RedisRefreshTokenStore(StringRedisTemplate redis) {
+  public RedisRefreshTokenStore(StringRedisTemplate redis, RedisKeySpace keySpace) {
     this.redis = redis;
+    this.keySpace = keySpace;
   }
 
   @Override
   public String create(String userId) {
-    String token = Base64.getUrlEncoder().withoutPadding().encodeToString(UUID.randomUUID().toString().getBytes())
-        + Base64.getUrlEncoder().withoutPadding().encodeToString(UUID.randomUUID().toString().getBytes());
+    String token = RefreshTokenStore.newOpaqueToken();
     redis.opsForValue().set(key(token), userId, TTL);
     return token;
   }
@@ -45,8 +53,8 @@ public class RedisRefreshTokenStore implements RefreshTokenStore {
     redis.delete(key(plainToken));
   }
 
-  private static String key(String plainToken) {
-    return KEY_PREFIX + sha256(plainToken);
+  private String key(String plainToken) {
+    return keySpace.key(KEY_PREFIX + sha256(plainToken));
   }
 
   private static String sha256(String input) {

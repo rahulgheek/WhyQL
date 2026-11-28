@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import jakarta.validation.Valid;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -40,9 +41,12 @@ public class SchemaController {
   private static final long MAX_UPLOAD_BYTES = 10L * 1024 * 1024;
 
   private final SchemaService service;
+  private final boolean sandboxUploadEnabled;
 
-  public SchemaController(SchemaService service) {
+  public SchemaController(SchemaService service,
+      @Value("${whyql.sandbox.upload-enabled:false}") boolean sandboxUploadEnabled) {
     this.service = service;
+    this.sandboxUploadEnabled = sandboxUploadEnabled;
   }
 
   /** Live introspection of an owned data source → new snapshot version. */
@@ -59,10 +63,18 @@ public class SchemaController {
     return toResponse(service.latest(dataSourceId, authentication.getName()));
   }
 
-  /** SQL file (DDL + optional seeds) → sandbox schema + queryable sandbox source. */
+  /**
+   * SQL file (DDL + optional seeds) → sandbox schema + queryable sandbox source.
+   * Disabled by default: the sandbox executes user-supplied DDL inside the app
+   * database, so deployments must opt in explicitly.
+   */
   @PostMapping(value = "/upload-sql", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   public ResponseEntity<SnapshotResponse> uploadSql(@RequestParam String name,
       @RequestPart MultipartFile file, Authentication authentication) {
+    if (!sandboxUploadEnabled) {
+      throw new DataSourceException(DataSourceErrorCode.SANDBOX_UPLOAD_DISABLED,
+          "SQL upload is disabled on this deployment");
+    }
     String sql = readText(file);
     return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(
         service.uploadSql(authentication.getName(), name, sql)));

@@ -76,6 +76,20 @@ public class PostgresProfile implements EngineProfile {
   }
 
   /**
+   * PostgreSQL read-only transaction. The session default protects any later
+   * transaction on this short-lived connection; the transaction-level setting
+   * applies to the query about to run. PostgreSQL itself rejects writes,
+   * including writes inside functions, once this succeeds.
+   */
+  @Override
+  public void beginReadOnlyTransaction(Connection connection) throws Exception {
+    try (Statement statement = connection.createStatement()) {
+      statement.execute("SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY");
+      statement.execute("SET TRANSACTION READ ONLY");
+    }
+  }
+
+  /**
    * All non-system namespaces (schemas from other roles included), public
    * first. Table-level privilege decides readability per table.
    */

@@ -3,6 +3,7 @@ package com.whyql.whyql.datasource.adapter.profile;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -44,6 +45,20 @@ public class MySqlProfile implements EngineProfile {
   @Override
   public void tune(Connection connection, String namespace) {
     // Nothing to pin: the database is part of the JDBC URL / catalog.
+  }
+
+  /**
+   * MySQL read-only transaction. MySQL 5.7+ understands both statements; the
+   * session default covers the connection, and the explicit transaction mode
+   * covers the query about to run. Any failure propagates so the adapter can
+   * refuse to execute.
+   */
+  @Override
+  public void beginReadOnlyTransaction(Connection connection) throws Exception {
+    try (Statement statement = connection.createStatement()) {
+      statement.execute("SET SESSION TRANSACTION READ ONLY");
+      statement.execute("START TRANSACTION READ ONLY");
+    }
   }
 
   @Override

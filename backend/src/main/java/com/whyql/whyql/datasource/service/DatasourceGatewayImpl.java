@@ -57,14 +57,19 @@ public class DatasourceGatewayImpl implements DatasourceGateway {
       ExecutionLimits limits, VisibilityRules rules) {
     DataSourceAdapter.ConnectionParams params = service.connectionParams(dataSourceId, ownerUserId);
     if (params.schema() != null) {
-      throw new DataSourceException(DataSourceErrorCode.ENGINE_MISMATCH,
-          "query execution on sandbox sources arrives with the query pipeline in Phase 4");
+      // Sandbox sources are app-owned, read-only demo data. They are
+      // intentionally not executable through the live-query path.
+      throw new DataSourceException(DataSourceErrorCode.SANDBOX_UNSUPPORTED,
+          "query execution on sandbox sources is disabled; connect a live read-only data source");
     }
     try {
       adapter.validate(plan, null, rules);
       return adapter.execute(plan, params, limits, rules);
     } catch (DataSourceAdapter.AdapterException e) {
-      throw new DataSourceException(DataSourceErrorCode.EXECUTION_FAILED,
+      DataSourceErrorCode code = "NOT_READ_ONLY".equals(e.code())
+          ? DataSourceErrorCode.NOT_READ_ONLY
+          : DataSourceErrorCode.EXECUTION_FAILED;
+      throw new DataSourceException(code,
           "execution failed: " + e.getMessage(), e);
     }
   }

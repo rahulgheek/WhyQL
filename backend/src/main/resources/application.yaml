@@ -3,7 +3,10 @@ spring:
     name: whyql
   docker:
     compose:
-      # Dev infra (Postgres+pgvector, Redis, Kafka, MailHog) comes from compose.yaml.
+      # Dev infra (Postgres+pgvector, Kafka, MailHog) comes from compose.yaml.
+      # There is NO Redis service here by design: Cacheify (managed
+      # Redis-compatible memory) is WhyQL's Redis — see the cacheify block
+      # below and backend/.env.example for the SPRING_DATA_REDIS_URL contract.
       enabled: true
   jpa:
     hibernate:
@@ -91,6 +94,10 @@ whyql:
     # Local dev against localhost DBs: set WHYQL_CLOUD_MODE=false or add hosts to the allowlist.
     cloud-mode: ${WHYQL_CLOUD_MODE:true}
     allowlist: ${WHYQL_ALLOWLIST:}
+  sandbox:
+    # SQL-file upload executes user-supplied DDL inside the app database.
+    # Off by default for deployments; enable only where sandbox demos are wanted.
+    upload-enabled: ${WHYQL_SANDBOX_UPLOAD_ENABLED:false}
   auth:
     oauth:
       # Exact URLs the browser may be redirected back to after a provider login
@@ -100,6 +107,23 @@ whyql:
     # Overridable for tests (local stub); production defaults are GitHub's hosts.
     api-url: ${GITHUB_API_URL:https://api.github.com}
     download-url: ${GITHUB_DOWNLOAD_URL:https://codeload.github.com}
+
+cacheify:
+  # ── Cacheify (managed Redis-compatible memory) — WhyQL's Redis ──────────
+  # One database, one scoped credential, one connection string. There is NO
+  # second transport to pick between: any native Redis client (Spring's
+  # StringRedisTemplate, redis-cli, ioredis, redis-py, …) dials the RESP
+  # gateway unchanged as
+  #   redis://:<your-key>@<gateway-host>:<port>/0
+  # — the password slot IS the database's active API key, db stays /0.
+  # The connection lives ONLY in the environment (Boot relaxed binding),
+  # never here:  SPRING_DATA_REDIS_URL=redis://:rk_…@host:port/0
+  # With enabled=true the gateway owns the keyspace and the app maps every
+  # logical whyql:* key into the required rh:<namespace>:* ownership prefix
+  # (scoped keys enforced server-side). Auth material (the key) is never
+  # committed and never logged.
+  enabled: ${CACHEIFY_ENABLED:false}
+  namespace: ${CACHEIFY_NAMESPACE:whyql}
 
 management:
   endpoints:

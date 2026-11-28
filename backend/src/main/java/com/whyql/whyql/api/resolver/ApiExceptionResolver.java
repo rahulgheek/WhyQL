@@ -65,7 +65,7 @@ public class ApiExceptionResolver implements DataFetcherExceptionResolver {
   private static ErrorType errorType(DataSourceErrorCode code) {
     return switch (code) {
       case DATASOURCE_NOT_FOUND, SNAPSHOT_NOT_FOUND -> ErrorType.NOT_FOUND;
-      case BLOCKED_HOST -> ErrorType.FORBIDDEN;
+      case BLOCKED_HOST, SANDBOX_UPLOAD_DISABLED -> ErrorType.FORBIDDEN;
       default -> ErrorType.BAD_REQUEST;
     };
   }

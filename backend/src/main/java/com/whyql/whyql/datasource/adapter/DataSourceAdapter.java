@@ -27,16 +27,18 @@ public interface DataSourceAdapter {
   SchemaSnapshot introspect(ConnectionParams params) throws AdapterException;
 
   /**
-   * Basic plan checks (engine match, read-only shape). The JSqlParser hard gate
-   * (allowlisted tables/columns, function denylist, LIMIT enforcement) lands in
-   * Phase 4 in front of this call.
+   * Plan checks at the adapter boundary: engine match plus the schema-free
+   * read-only guard (single SELECT, no write-shaped constructs, no dangerous
+   * functions). The schema-aware JSqlParser gate still runs first in the query
+   * pipeline; this method exists so no caller can bypass both.
    */
   void validate(QueryPlan plan, SchemaSnapshot snapshot, VisibilityRules rules)
       throws AdapterException;
 
   /**
-   * Run a validated read-only plan: read-only connection, statement timeout, row
-   * cap, hidden-column stripping. Never called with unvalidated plans.
+   * Run a read-only plan: guard check, engine-enforced read-only transaction,
+   * statement timeout, row cap and hidden-column stripping. Never called with
+   * unvalidated plans, but it fails closed if one arrives anyway.
    */
   TabularResult execute(QueryPlan plan, ConnectionParams params, ExecutionLimits limits,
       VisibilityRules rules) throws AdapterException;

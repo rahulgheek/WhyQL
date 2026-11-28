@@ -2,6 +2,7 @@ package com.whyql.whyql.auth.store;
 
 import java.time.Duration;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -11,17 +12,26 @@ import org.springframework.stereotype.Repository;
  * whyql:otp:resends:email:{email} and whyql:otp:resends:ip:{ip} (1 hour TTL).
  * The TTL is only set when the counter is created so successive increments do not extend
  * the lock window beyond the OTP lifetime / hour window.
+ * Physical keys are mapped through {@link RedisKeySpace} (Cacheify namespace support).
+ * This is the DEFAULT transport; {@link HttpRateLimiter} takes over when
+ * {@code cacheify.transport=http}.
  */
 @Repository
+@ConditionalOnProperty(
+    name = "cacheify.transport",
+    havingValue = "redis",
+    matchIfMissing = true)
 public class RedisRateLimiter implements RateLimiter {
 
   private static final Duration ATTEMPT_TTL = Duration.ofMinutes(5);
   private static final Duration RESEND_TTL = Duration.ofHours(1);
 
   private final StringRedisTemplate redis;
+  private final RedisKeySpace keySpace;
 
-  public RedisRateLimiter(StringRedisTemplate redis) {
+  public RedisRateLimiter(StringRedisTemplate redis, RedisKeySpace keySpace) {
     this.redis = redis;
+    this.keySpace = keySpace;
   }
 
   @Override
@@ -67,15 +77,15 @@ public class RedisRateLimiter implements RateLimiter {
     }
   }
 
-  private static String attemptsKey(String email) {
-    return "whyql:otp:attempts:" + email.toLowerCase();
+  private String attemptsKey(String email) {
+    return keySpace.key("whyql:otp:attempts:" + email.toLowerCase());
   }
 
-  private static String resendEmailKey(String email) {
-    return "whyql:otp:resends:email:" + email.toLowerCase();
+  private String resendEmailKey(String email) {
+    return keySpace.key("whyql:otp:resends:email:" + email.toLowerCase());
   }
 
-  private static String resendIpKey(String ip) {
-    return "whyql:otp:resends:ip:" + ip;
+  private String resendIpKey(String ip) {
+    return keySpace.key("whyql:otp:resends:ip:" + ip);
   }
 }

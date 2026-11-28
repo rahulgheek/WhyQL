@@ -1,1 +1,118 @@
 # WhyQL
+
+**Ask your data why.** WhyQL is a full-stack, AI-powered self-service analytics platform: point it at a database, ask questions in plain English, and get real SQL answers — tables, charts, multi-section results, and an AI narrative explaining *what the data shows and why it matters*.
+
+```
+"How did revenue trend after the March pricing change?"      →  [BARS: last 12 weeks revenue]
+"Why did orders drop in Q3 but not in August?"               →  [sections + AI analysis]
+```
+
+## What it does
+
+| | |
+|---|---|
+| 🔌 **Connect** | Register a PostgreSQL or MySQL datasource via JDBC URL (credentials stored encrypted). Or ingest a schema from SQL DDL, Prisma, Liquibase XML, Java `@Entity` zips, or a GitHub repo. |
+| 💬 **Ask** | Chat-style UI (Next.js 16 + Apollo). Each question becomes an async **job** that runs through a multi-stage pipeline. |
+| 🧠 **Generate** | A schema-aware LLM prompt (Groq, temperature 0) with only the *relevant* schema rows, SQL dialect hints, business glossary, RAG-recalled schema docs, and past question→SQL exemplars. Result data never enters prompts — it's untrusted. |
+| 🛡️ **Validate & execute** | Generated SQL is validated (jsqlparser), run against the user's actual database through a dialect-aware JDBC adapter with execution limits and sandboxing. |
+| 📊 **Answer** | Results stream back live via GraphQL subscriptions. Large results are auto-segmented into sized sections (rows → count fallback), rendered as tables, bars, lines, or pies. |
+| 🗂️ **Keep** | Save answers to your dashboard, or build boards (dashboards) whose widgets stay live — each widget can be SQL, a table, or a natural-language *question*. |
+
+## How it works
+
+Every question is an event-driven pipeline. Each stage topic has a symmetric DLQ topic, so failed publishes are never silently dropped.
+
+```
+askQuestion (GraphQL mutation)
+      │
+      ▼
+ query.requested ──▶ GENERATING ──▶ query.generated ──▶ VALIDATING
+      │                  (LLM)          │                    │
+      ▼                                     ▼                  ▼
+ job created                        QUERY_REQUESTED_DLQ?    executing
+      ▼                                     │
+ execution ──▶ query.executed ──▶ ANALYZING ──▶ analysis.requested ──▶ COMPLETED
+      │
+      ▼
+ jobUpdates (GraphQL subscription → frontend, live stage + progress streaming)
+```
+
+The backend is a [Spring Modulith](https://docs.spring.io/spring-modulith/) with 15 bounded contexts (`auth`, `datasource`, `schema`, `rag`, `query`, `jobs`, `pipeline`, `chat`, `board`, `dashboard`, `analysis`, `visualization`, `audit`, `integration`, `shared`); Modulith events are forwarded to Kafka between stages.
+
+## Stack
+
+**Backend** — Java 21 · Spring Boot 4 · Spring Modulith · Spring AI (Groq / OpenAI-compatible) · Spring GraphQL (queries, mutations, `graphql-transport-ws` subscriptions) · Kafka (KRaft) · PostgreSQL + Flyway · Redis-compatible Cacheify memory (OTP + refresh tokens + rate limiting) · pgvector (RAG embeddings) · Resilience4j (circuit breaker / retry / rate limiter on all LLM calls) · Micrometer + Prometheus
+
+**Frontend** — Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · Apollo Client (HTTP + graphql-ws) · ECharts · Three.js (landing visuals)
+
+**Testing** — Testcontainers (PostgreSQL, MySQL, Kafka) · JUnit 5
+
+## Security model
+
+- **JWT access tokens** + opaque refresh tokens in Redis; OTP email verification (Brevo SMTP / MailHog in dev); Redis-backed rate limiting on auth flows
+- **OAuth2 login** (Google / GitHub) with a strict `return-to-` URL allowlist; token pair returned in the URL fragment
+- **SSRF guard** on user-supplied JDBC URLs (blocklist of internal/metadata hosts in cloud mode, plus an allowlist override)
+- **Credentials encrypted at rest**; datasources expose an "unmask" action that is itself rate-limited
+- **Prompt injection surface minimized**: only schema text enters prompts; result rows are treated as untrusted and rendered, never re-fed to the LLM
+- Generated SQL validated before execution, with per-datasource execution limits and sandbox introspection
+
+## Getting started
+
+Prereqs: **Docker** (Compose is auto-started by Spring Boot), **Java 21**, **Node 20+**.
+
+```bash
+# 1. Backend
+cd backend
+# create backend/.env with GROQ_API_KEY, MAIL_*, OAuth client ids (see table below)
+./mvnw spring-boot:run      # Postgres+pgvector, Kafka, MailHog via compose; Cacheify via .env
+
+# 2. Frontend
+cd frontend
+npm install
+npm run dev                 # http://localhost:3000
+```
+
+Backend GraphQL endpoint: `http://localhost:8081/graphql` · GraphiQL: `/graphiql` · MailHog UI: `http://localhost:8025` · Prometheus metrics: `/actuator/prometheus`
+
+### Environment variables (backend/.env)
+
+| Variable | Purpose |
+|---|---|
+| `GROQ_API_KEY` | LLM chat model (OpenAI-compatible endpoint) |
+| `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_FROM` | SMTP for OTP mails (MailHog defaults in dev) |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | OAuth2 login |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | OAuth2 login |
+| `WHYQL_CLOUD_MODE` | `true` (default) enables the SSRF guard on user JDBC URLs |
+| `WHYQL_ALLOWLIST` | Extra hosts the SSRF guard may permit |
+| `DB_NAME` / `DB_USER` / `DB_PASSWORD` | App database for Compose (use `SPRING_DATASOURCE_*` outside Compose) |
+| `SPRING_DATA_REDIS_URL` / `CACHEIFY_ENABLED` / `CACHEIFY_NAMESPACE` | Cacheify Redis-compatible connection (RESP URL with the `rk_` key as password) |
+| `KAFKA_BOOTSTRAP`, `SERVER_PORT` | Kafka broker / backend port (defaults `localhost:9092`, `8081`) |
+
+Frontend overrides: `NEXT_PUBLIC_API_URL` (defaults to `http://localhost:8081`).
+
+## Testing
+
+```bash
+cd backend && ./mvnw test    # Testcontainers-based integration suites (no .env leakage: dotenv is disabled under Surefire)
+```
+
+Tests pin their own secrets with `@DynamicPropertySource` and prove the JDBC adapter works on **both** PostgreSQL and MySQL, plus Kafka pipeline behavior.
+
+## Project layout
+
+```
+backend/
+  src/main/java/com/whyql/whyql/     Spring Modulith — 15 bounded-context modules
+  src/main/resources/graphql/        schema.graphqls (canonical API contract)
+  src/main/resources/db/migration/   Flyway migrations (schema owner; Hibernate only validates)
+  compose.yaml                       dev infra: pgvector, Kafka, MailHog (Cacheify provides Redis)
+frontend/
+  app/                               Next.js App Router pages + components
+  lib/                               Apollo, auth/token refresh, GraphQL client
+```
+
+## Roadmap
+
+- Local ONNX embeddings model (Groq exposes no embeddings endpoint; currently lexical embeddings over pgvector)
+- Expanded generated-SQL validation
+- More engines behind the `EngineProfile` dialect abstraction

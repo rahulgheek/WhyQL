@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
@@ -30,17 +29,22 @@ import com.whyql.whyql.datasource.domain.VisibilityRules;
 
 /**
  * JDBC adapter for Postgres and MySQL. Connections are short-lived and strictly
- * read-only at execution time (setReadOnly + statement timeout + row cap); no pool
- * is kept because connections are created dynamically per data source.
+ * read-only at execution time (guard + engine read-only transaction + statement
+ * timeout + row cap); no pool is kept because connections are created
+ * dynamically per data source.
  *
  * <p>Everything that differs between databases lives in an
  * {@link EngineProfile}: driver wiring, namespace enumeration, SELECT-privilege
- * filtering and per-namespace tuning. This adapter carries the engine-generic
- * machinery — that is what keeps adding a database a one-file change.
+ * filtering, per-namespace tuning and the engine's read-only transaction
+ * syntax. This adapter carries the engine-generic machinery — that is what
+ * keeps adding a database a one-file change.
  *
- * <p>Read-only enforcement here is structural (statement shape + JDBC read-only);
- * the JSqlParser allowlist gate (tables, columns, functions, LIMIT) lands in
- * Phase 4 in front of execute().
+ * <p>Read-only enforcement is deliberately layered: the schema-aware
+ * {@code SqlValidator} gates generated plans, {@link ReadOnlySqlGuard} is a
+ * self-contained last-line check at this boundary, and the database itself
+ * refuses writes inside the transaction started by
+ * {@link EngineProfile#beginReadOnlyTransaction}. A caller that skips
+ * validation still cannot write.
  */
 @Component
 public class JdbcAdapter implements DataSourceAdapter {
@@ -48,9 +52,11 @@ public class JdbcAdapter implements DataSourceAdapter {
   private static final int LOGIN_TIMEOUT_SECONDS = 5;
 
   private final EngineProfiles profiles;
+  private final ReadOnlySqlGuard readOnlyGuard;
 
-  public JdbcAdapter(EngineProfiles profiles) {
+  public JdbcAdapter(EngineProfiles profiles, ReadOnlySqlGuard readOnlyGuard) {
     this.profiles = profiles;
+    this.readOnlyGuard = readOnlyGuard;
   }
 
   @Override
@@ -157,19 +163,22 @@ public class JdbcAdapter implements DataSourceAdapter {
   public void validate(QueryPlan plan, SchemaSnapshot snapshot, VisibilityRules rules)
       throws AdapterException {
     profiles.profile(plan.engine()); // throws ENGINE_MISMATCH when unsupported
-    requireReadOnlyShape(plan.queryText());
+    readOnlyGuard.check(plan.queryText());
   }
 
   @Override
   public TabularResult execute(QueryPlan plan, ConnectionParams params, ExecutionLimits limits,
       VisibilityRules rules) throws AdapterException {
     EngineProfile profile = profiles.profile(params.engine());
-    requireReadOnlyShape(plan.queryText());
+    readOnlyGuard.check(plan.queryText());
     try (Connection connection = open(params, profile)) {
-      connection.setReadOnly(true);
+      enableReadOnly(connection, profile, params);
       try (Statement statement = connection.createStatement()) {
-        statement.setQueryTimeout(limits.timeoutSeconds());
-        statement.setMaxRows(limits.maxRows() + 1); // +1 detects truncation
+        statement.setQueryTimeout(Math.max(1, limits.timeoutSeconds()));
+        int fetchLimit = limits.maxRows() >= Integer.MAX_VALUE
+            ? Integer.MAX_VALUE
+            : limits.maxRows() + 1; // +1 detects truncation
+        statement.setMaxRows(fetchLimit);
         try (ResultSet rs = statement.executeQuery(plan.queryText())) {
           ResultSetMetaData meta = rs.getMetaData();
           int columnCount = meta.getColumnCount();
@@ -178,7 +187,7 @@ public class JdbcAdapter implements DataSourceAdapter {
           for (int i = 1; i <= columnCount; i++) {
             String label = meta.getColumnLabel(i);
             if (isHidden(label, rules)) {
-              continue; // second enforcement layer behind the Phase 4 validator
+              continue; // second enforcement layer behind the validator
             }
             kept.add(i);
             columns.add(new TabularResult.ResultColumn(label, meta.getColumnTypeName(i)));
@@ -197,11 +206,45 @@ public class JdbcAdapter implements DataSourceAdapter {
           }
           return new TabularResult(columns, rows, truncated);
         }
+      } finally {
+        rollbackQuietly(connection);
       }
     } catch (AdapterException e) {
       throw e;
     } catch (Exception e) {
       throw new AdapterException("EXECUTION_FAILED", "execution failed: " + safeDetail(params, e), e);
+    }
+  }
+
+  /**
+   * Establish engine-enforced read-only mode before any user SQL runs. Both
+   * the session default and the current transaction are set, so a connection
+   * cannot silently reuse a writable session. Any failure is fatal: this never
+   * falls back to "JDBC read-only is probably enough".
+   */
+  private static void enableReadOnly(Connection connection, EngineProfile profile,
+      ConnectionParams params) throws AdapterException {
+    try {
+      connection.setReadOnly(true);
+      connection.setAutoCommit(false);
+      profile.beginReadOnlyTransaction(connection);
+    } catch (Exception e) {
+      throw new AdapterException("NOT_READ_ONLY",
+          "could not establish a read-only transaction: " + safeDetail(params, e), e);
+    }
+  }
+
+  /**
+   * Every execution ends in rollback. The transaction is read-only at the
+   * engine, so rollback releases locks and cannot persist work.
+   */
+  private static void rollbackQuietly(Connection connection) {
+    try {
+      if (!connection.getAutoCommit()) {
+        connection.rollback();
+      }
+    } catch (Exception ignored) {
+      // The connection is closed next; the engine transaction is read-only.
     }
   }
 
@@ -271,16 +314,6 @@ public class JdbcAdapter implements DataSourceAdapter {
   private static void requireSupported(Engine engine) throws AdapterException {
     if (engine != Engine.POSTGRES && engine != Engine.MYSQL) {
       throw new AdapterException("ENGINE_MISMATCH", "JDBC adapter cannot run engine " + engine);
-    }
-  }
-
-  private static void requireReadOnlyShape(String sql) throws AdapterException {
-    if (sql == null) {
-      throw new AdapterException("NOT_READ_ONLY", "query text is required");
-    }
-    String normalized = sql.strip().replaceAll("^\\s*\\(.*\\)\\s*", "").toUpperCase(Locale.ROOT);
-    if (!(normalized.startsWith("SELECT") || normalized.startsWith("WITH"))) {
-      throw new AdapterException("NOT_READ_ONLY", "only SELECT queries may be executed");
     }
   }
 

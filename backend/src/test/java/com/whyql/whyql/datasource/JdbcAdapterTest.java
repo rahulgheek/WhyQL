@@ -19,6 +19,7 @@ import org.testcontainers.utility.DockerImageName;
 import com.whyql.whyql.datasource.adapter.DataSourceAdapter.AdapterException;
 import com.whyql.whyql.datasource.adapter.DataSourceAdapter.ConnectionParams;
 import com.whyql.whyql.datasource.adapter.JdbcAdapter;
+import com.whyql.whyql.datasource.adapter.ReadOnlySqlGuard;
 import com.whyql.whyql.datasource.adapter.profile.EngineProfiles;
 import com.whyql.whyql.datasource.adapter.profile.MySqlProfile;
 import com.whyql.whyql.datasource.adapter.profile.PostgresProfile;
@@ -46,7 +47,7 @@ class JdbcAdapterTest {
       new MySQLContainer<>(DockerImageName.parse("mysql:8.0")).withDatabaseName("whyql_test");
 
   private final JdbcAdapter adapter = new JdbcAdapter(new EngineProfiles(
-      List.of(new PostgresProfile(), new MySqlProfile())));
+      List.of(new PostgresProfile(), new MySqlProfile())), new ReadOnlySqlGuard());
 
   private static void createShopSchema(String jdbcUrl, String user, String password)
       throws Exception {

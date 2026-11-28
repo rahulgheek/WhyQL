@@ -4,6 +4,7 @@ import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -33,6 +34,39 @@ public class AuthExceptionHandler {
         .findFirst()
         .orElse("invalid request");
     return ResponseEntity.badRequest().body(Map.of("code", "VALIDATION_FAILED", "message", message));
+  }
+
+  /**
+   * Racing path for duplicate registrations: the pre-insert lookup sees nothing
+   * because a concurrent register transaction has not committed yet (its INSERT
+   * only executes at commit flush, after the OTP email send). The second insert
+   * then blocks on users_email_key and surfaces here as a constraint violation.
+   * Mapped to the same stable code the happy path would have returned — the
+   * raw PSQLException must never escape as a 500.
+   */
+  @ExceptionHandler(DataIntegrityViolationException.class)
+  public ResponseEntity<Map<String, String>> handleDuplicate(DataIntegrityViolationException e)
+      throws DataIntegrityViolationException {
+    if ("users_email_key".equals(constraintName(e))) {
+      return ResponseEntity.status(statusFor(AuthErrorCode.USER_ALREADY_EXISTS)).body(Map.of(
+          "code", AuthErrorCode.USER_ALREADY_EXISTS.name(),
+          "message", "an account already exists for this email — try logging in instead"));
+    }
+    // Unrelated integrity fault: keep it loud (default 500), do not disguise it.
+    throw e;
+  }
+
+  private static String constraintName(Throwable throwable) {
+    // Driver-free detection: the message chain of Spring's wrapped
+    // DataIntegrityViolationException carries the server detail, including
+    // "constraint [<name>]" from the failing unique index.
+    for (Throwable cause = throwable; cause != null; cause = cause.getCause()) {
+      String message = cause.getMessage();
+      if (message != null && message.contains("users_email_key")) {
+        return "users_email_key";
+      }
+    }
+    return null;
   }
 
   /** Shared status mapping so REST and OAuth-callback failures stay consistent. */

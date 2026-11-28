@@ -41,7 +41,7 @@ import tools.jackson.databind.ObjectMapper;
  * SSRF blocking, validation, and the sandbox lifecycle (upload SQL → source row →
  * test → delete).
  */
-@SpringBootTest
+@SpringBootTest(properties = "whyql.sandbox.upload-enabled=true")
 @AutoConfigureMockMvc
 @Import({DatasourceTestcontainersConfiguration.class, DataSourceControllerTest.TestConfig.class})
 class DataSourceControllerTest {

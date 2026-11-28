@@ -13,15 +13,14 @@ services:
       # Historical volume key: the pg data volume predates the WhyQL rename
       # (renaming the key would allocate an empty volume and "lose" the data).
       - 'askdata-postgres:/var/lib/postgresql/data'
-  redis:
-    image: 'redis:8'
-    ports:
-      - '6379:6379'
-    volumes:
-      - 'whyql-redis:/data'
   kafka:
     # Single-node KRaft broker for dev; topics/DLQs arrive in Phase 5.
-    image: 'apache/kafka-native:latest'
+    # NOTE: no Redis service here — Cacheify (managed Redis-compatible memory)
+    # is WhyQL's Redis. Dev connects via SPRING_DATA_REDIS_URL (RESP gateway);
+    # never a local docker Redis.
+    # Pinned, not ::latest: the 4.3.1 native-image build segfaults at startup
+    # (Pwd.getpwuid crash before config load). Bump only after testing a new tag.
+    image: 'apache/kafka-native:4.3.2'
     ports:
       - '9092:9092'
     environment:
@@ -52,5 +51,4 @@ volumes:
   # Historical volume keys (pre-WhyQL-rename); renaming would allocate
   # empty volumes and orphan the existing data.
   askdata-postgres:
-  whyql-redis:
   whyql-kafka:

@@ -26,20 +26,16 @@ import com.whyql.whyql.datasource.service.DataSourceException;
 @Component
 public class SqlSchemaParser {
 
+  /** Upload cap shared with the controller; parsing 10 MB of DDL is already generous. */
+  public static final int MAX_SQL_LENGTH = 10 * 1024 * 1024;
+
+  /** Bound on statement count; a schema dump with more is not a demo schema. */
+  public static final int MAX_STATEMENTS = 5_000;
+
   public ParsedSchema parse(String sql) {
-    if (sql == null || sql.isBlank()) {
-      throw new DataSourceException(DataSourceErrorCode.SCHEMA_PARSE_FAILED,
-          "SQL schema is empty");
-    }
-    final Statements statements;
-    try {
-      statements = CCJSqlParserUtil.parseStatements(sql);
-    } catch (Exception e) {
-      throw new DataSourceException(DataSourceErrorCode.SCHEMA_PARSE_FAILED,
-          "could not parse SQL: " + firstLine(e.getMessage()), e);
-    }
+    Statements statements = parseStatements(sql);
     ParsedSchema schema = new ParsedSchema();
-    for (Statement statement : statements.getStatements()) {
+    for (Statement statement : statements) {
       if (statement instanceof CreateTable createTable) {
         parseCreateTable(createTable, schema);
       }
@@ -53,12 +49,34 @@ public class SqlSchemaParser {
 
   /** Splits a script into individual statements (shared with sandbox loading). */
   public List<Statement> split(String sql) {
+    return new ArrayList<>(parseStatements(sql));
+  }
+
+  /**
+   * Shared parse gate. Caps input size and statement count before any DDL is
+   * executed or introspected; both limits fail closed.
+   */
+  private static Statements parseStatements(String sql) {
+    if (sql == null || sql.isBlank()) {
+      throw new DataSourceException(DataSourceErrorCode.SCHEMA_PARSE_FAILED,
+          "SQL schema is empty");
+    }
+    if (sql.length() > MAX_SQL_LENGTH) {
+      throw new DataSourceException(DataSourceErrorCode.SCHEMA_PARSE_FAILED,
+          "SQL schema exceeds the " + MAX_SQL_LENGTH + "-character limit");
+    }
+    final Statements statements;
     try {
-      return new ArrayList<>(CCJSqlParserUtil.parseStatements(sql).getStatements());
+      statements = CCJSqlParserUtil.parseStatements(sql);
     } catch (Exception e) {
       throw new DataSourceException(DataSourceErrorCode.SCHEMA_PARSE_FAILED,
           "could not parse SQL: " + firstLine(e.getMessage()), e);
     }
+    if (statements.size() > MAX_STATEMENTS) {
+      throw new DataSourceException(DataSourceErrorCode.SCHEMA_PARSE_FAILED,
+          "SQL schema contains more than " + MAX_STATEMENTS + " statements");
+    }
+    return statements;
   }
 
   private void parseCreateTable(CreateTable createTable, ParsedSchema schema) {
