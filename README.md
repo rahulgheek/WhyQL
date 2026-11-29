@@ -85,8 +85,13 @@ Backend GraphQL endpoint: `http://localhost:8081/graphql` · GraphiQL: `/graphiq
 | `WHYQL_CLOUD_MODE` | `true` (default) enables the SSRF guard on user JDBC URLs |
 | `WHYQL_ALLOWLIST` | Extra hosts the SSRF guard may permit |
 | `DB_NAME` / `DB_USER` / `DB_PASSWORD` | App database for Compose (use `SPRING_DATASOURCE_*` outside Compose) |
+| `SPRING_DATASOURCE_URL` / `..._USERNAME` / `..._PASSWORD` | App database outside Compose; use `sslmode=verify-ca` on Aiven (CA auto-appended) |
 | `SPRING_DATA_REDIS_URL` / `CACHEIFY_ENABLED` / `CACHEIFY_NAMESPACE` | Cacheify Redis-compatible connection (RESP URL with the `rk_` key as password) |
 | `KAFKA_BOOTSTRAP`, `SERVER_PORT` | Kafka broker / backend port (defaults `localhost:9092`, `8081`) |
+| `SPRING_KAFKA_SECURITY_PROTOCOL` / `SPRING_KAFKA_PROPERTIES_SASL_*` | Kafka SASL/TLS for managed brokers (CA auto-injected from `certificate/`) |
+| `SPRING_DOCKER_COMPOSE_ENABLED` | `true` starts `compose.yaml`; `false` for cloud-only deployments |
+| `WHYQL_CORS_ALLOWED_ORIGINS` / `WHYQL_OAUTH_RETURN_TO` | Frontend origin and OAuth callback allowlist |
+| `WHYQL_SANDBOX_UPLOAD_ENABLED` | Opt-in SQL-file upload (default `false`) |
 
 Frontend overrides: `NEXT_PUBLIC_API_URL` (defaults to `http://localhost:8081`).
 

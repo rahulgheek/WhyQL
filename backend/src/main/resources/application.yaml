@@ -3,11 +3,14 @@ spring:
     name: whyql
   docker:
     compose:
-      # Dev infra (Postgres+pgvector, Kafka, MailHog) comes from compose.yaml.
-      # There is NO Redis service here by design: Cacheify (managed
-      # Redis-compatible memory) is WhyQL's Redis — see the cacheify block
-      # below and backend/.env.example for the SPRING_DATA_REDIS_URL contract.
-      enabled: true
+      # Cloud deployments must never start local containers, even if .env is
+      # not loaded. Local dev opts in with SPRING_DOCKER_COMPOSE_ENABLED=true
+      # (see backend/.env.example). Dev infra (Postgres+pgvector, Kafka,
+      # MailHog) comes from compose.yaml. There is NO Redis service here by
+      # design: Cacheify (managed Redis-compatible memory) is WhyQL's Redis —
+      # see the cacheify block below and backend/.env.example for the
+      # SPRING_DATA_REDIS_URL contract.
+      enabled: ${SPRING_DOCKER_COMPOSE_ENABLED:false}
   jpa:
     hibernate:
       # Schema is owned by Flyway migrations, never by Hibernate.

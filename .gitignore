@@ -67,6 +67,8 @@ build/
 !backend/.env.example
 *.env
 *.pem
+# Public CA trust anchors used for Aiven TLS; not private keys.
+!backend/src/main/resources/certificate/*.pem
 .env
 
 # ──────────────────────────────────────────────────────────────
