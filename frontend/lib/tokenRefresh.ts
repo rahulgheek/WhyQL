@@ -8,7 +8,7 @@
  * around instead of dying 15 minutes after login.
  */
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8081";
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:8081").replace(/\/+$/, "");
 
 const ACCESS_TOKEN_KEY = "access_token";
 const REFRESH_TOKEN_KEY = "refresh_token";

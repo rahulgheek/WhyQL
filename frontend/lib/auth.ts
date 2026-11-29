@@ -5,7 +5,7 @@ import {
   storeTokens,
 } from "@/lib/tokenRefresh";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8081";
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:8081").replace(/\/+$/, "");
 
 /** Auth API failure with the backend's stable error code (e.g. ACCOUNT_NOT_VERIFIED). */
 export class AuthApiError extends Error {

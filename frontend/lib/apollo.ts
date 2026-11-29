@@ -17,7 +17,11 @@ import {
   scheduleProactiveRefresh,
 } from "@/lib/tokenRefresh";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8081/graphql";
+// NEXT_PUBLIC_API_URL is the backend origin (the same value auth.ts,
+// datasourceApi.ts and tokenRefresh.ts append /api/... to). Accept a full
+// /graphql endpoint too so an existing deployment config keeps working.
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:8081").replace(/\/+$/, "");
+const API_URL = API_BASE.endsWith("/graphql") ? API_BASE : `${API_BASE}/graphql`;
 const WS_URL = API_URL.replace(/^http/, "ws");
 
 let apolloClient: ApolloClient | undefined;

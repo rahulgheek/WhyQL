@@ -1,6 +1,6 @@
 import { getAccessToken, refreshTokens, clearTokens } from "@/lib/tokenRefresh";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8081";
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:8081").replace(/\/+$/, "");
 
 /** Datasource REST failure carrying the backend's stable error code. */
 export class DatasourceApiError extends Error {
