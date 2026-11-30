@@ -98,6 +98,18 @@ spring:
         model: openai/gpt-oss-120b
         temperature: 0
 
+# .env discovery for springboot4-dotenv (the packaged jar must not depend on
+# how the process was launched). Defaults to the JVM working directory:
+# backend/ locally, /home/container/backend under Pterodactyl.
+springdotenv:
+  enabled: ${SPRINGDOTENV_ENABLED:true}
+  directory: ${SPRINGDOTENV_DIRECTORY:${user.dir}}
+  filename: ${SPRINGDOTENV_FILENAME:.env}
+  # Fail with an explicit "file not found" instead of a later, confusing
+  # "Could not resolve placeholder 'JWT_SECRET'" when .env is absent.
+  # Set SPRINGDOTENV_IGNORE_IF_MISSING=true only for real-env-only deployments.
+  ignore-if-missing: ${SPRINGDOTENV_IGNORE_IF_MISSING:false}
+
 whyql:
   mail:
     from: ${MAIL_FROM:whyql@localhost}

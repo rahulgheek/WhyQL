@@ -95,6 +95,14 @@ and native buffers. Set `SPRING_DOCKER_COMPOSE_ENABLED=false` on the server
 so Spring Boot never starts the development Postgres/Kafka/MailHog
 containers.
 
+The backend reads `.env` from the process working directory (`backend/`).
+`springdotenv.directory` in `application.yaml` pins that to `${user.dir}`;
+override it with `SPRINGDOTENV_DIRECTORY` if the jar is launched elsewhere.
+A missing `.env` fails startup with the resolved directory instead of a
+confusing missing-`JWT_SECRET` error. Set
+`SPRINGDOTENV_IGNORE_IF_MISSING=true` only when every value comes from real
+environment variables.
+
 The Actuator health endpoint is deliberately local-only: database, Redis,
 and mail probes are disabled, and Boot 4.1 has no Kafka health indicator, so
 a platform health check does not open connections to managed services.
