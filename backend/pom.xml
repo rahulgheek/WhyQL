@@ -132,10 +132,12 @@
 			<groupId>me.paulschwarz</groupId>
 			<artifactId>springboot4-dotenv</artifactId>
 			<version>5.1.0</version>
-			<optional>true</optional>
 			<!-- Exposes backend/.env as a Spring PropertySource so ${MAIL_*}, GROQ_API_KEY,
 			     GITHUB_* etc. resolve without IDE run-config env vars. Real environment
-			     variables keep precedence over .env values; Boot 4 auto-integration. -->
+			     variables keep precedence over .env values; Boot 4 auto-integration.
+			     Do NOT mark optional: spring-boot-maven-plugin leaves optional
+			     dependencies out of the fat jar, so a packaged deployment would
+			     silently ignore .env and crash on JWT_SECRET. -->
 		</dependency>
 		<dependency>
 			<groupId>io.micrometer</groupId>
