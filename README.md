@@ -93,7 +93,7 @@ Backend GraphQL endpoint: `http://localhost:8081/graphql` · GraphiQL: `/graphiq
 | `WHYQL_CORS_ALLOWED_ORIGINS` / `WHYQL_OAUTH_RETURN_TO` | Frontend origin and OAuth callback allowlist |
 | `WHYQL_SANDBOX_UPLOAD_ENABLED` | Opt-in SQL-file upload (default `false`) |
 
-Frontend overrides: `NEXT_PUBLIC_API_URL` (defaults to `http://localhost:8081`).
+Frontend overrides (see `frontend/.env.example`): `NEXT_PUBLIC_API_URL` (defaults to `http://localhost:8081`) and `FRONTEND_CORS_ALLOWED_ORIGINS` (origins allowed to call the Next.js app itself; the backend's API allowlist remains `WHYQL_CORS_ALLOWED_ORIGINS`).
 
 ## Testing
 
