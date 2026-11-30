@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { Plus, X } from "lucide-react";
 import {
   useBoards,
   useBoard,
@@ -53,25 +54,33 @@ export default function BuilderPage() {
   }, [board]);
 
   return (
-    <div className="min-h-screen bg-[#0a0b12]">
-      <main className="max-w-7xl mx-auto p-6 animate-fade-in">
-        <div className="flex items-center justify-between flex-wrap gap-3 mb-6">
+    <div className="min-h-screen bg-paper-deep">
+      <main className="mx-auto max-w-7xl px-6 py-10 animate-fade-in">
+        <header className="mb-8 flex flex-wrap items-end justify-between gap-5">
           <div>
-            <div className="flex items-center gap-3">
-              <div className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-500 text-white font-bold text-sm">
-                B
-              </div>
-              <h1 className="text-xl font-bold tracking-tight text-white">Board builder</h1>
-              <div className="flex items-center gap-2 ml-2">
-                <Link href="/dashboard" className="text-sm text-indigo-400 hover:underline">
+            <p className="font-code text-[10px] uppercase tracking-[0.18em] text-ink-soft">
+              Workspace / Boards
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <h1 className="font-display text-[34px] font-bold leading-none tracking-[-0.04em] text-ink">
+                Board builder
+              </h1>
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/dashboard"
+                  className="rounded-full border border-rule bg-paper px-3 py-1 text-[11px] font-medium text-ink-soft transition hover:border-clay/40 hover:text-ink"
+                >
                   Dashboard
                 </Link>
-                <Link href="/ask" className="text-sm text-indigo-400 hover:underline">
+                <Link
+                  href="/ask"
+                  className="rounded-full border border-rule bg-paper px-3 py-1 text-[11px] font-medium text-ink-soft transition hover:border-clay/40 hover:text-ink"
+                >
                   Ask
                 </Link>
               </div>
             </div>
-            <p className="text-sm text-slate-400">
+            <p className="mt-3 max-w-2xl text-[13px] leading-6 text-ink-soft">
               Compose up to {MAX_WIDGETS} widgets — a table pick, a SQL query, or a
               plain-English prompt — each rendered as its own chart.
             </p>
@@ -84,7 +93,7 @@ export default function BuilderPage() {
               onCreated={setBoardId}
             />
           </div>
-        </div>
+        </header>
 
         {!board && boardId === null ? (
           <BoardWelcome />
@@ -124,14 +133,16 @@ export default function BuilderPage() {
 
 function BoardWelcome() {
   return (
-    <div className="p-12 border-2 border-dashed border-white/10 rounded-2xl bg-white/5 text-center animate-fade-in">
-      <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-500/20 text-indigo-400 mb-4">
+    <div className="animate-fade-in rounded-2xl border-2 border-dashed border-rule bg-paper px-8 py-16 text-center">
+      <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-cream text-clay">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
           <rect x="2" y="3" width="20" height="14" rx="2" ry="2" /><line x1="8" y1="21" x2="16" y2="21" /><line x1="12" y1="17" x2="12" y2="21" />
         </svg>
       </div>
-      <h2 className="text-lg font-bold tracking-tight text-white mb-2">No board open</h2>
-      <p className="text-sm text-slate-400 mb-4 max-w-xs mx-auto">
+      <h2 className="mb-2 font-display text-xl font-bold tracking-[-0.02em] text-ink">
+        No board open
+      </h2>
+      <p className="mx-auto max-w-sm text-[13px] leading-6 text-ink-soft">
         Pick a board in the selector above, or create a new one and start adding widgets.
       </p>
     </div>
@@ -156,7 +167,7 @@ function BoardSelect({
       <select
         value={value ?? ""}
         onChange={(e) => onChange(e.target.value || null)}
-        className="input-refined text-sm"
+        className="input-refined w-auto max-w-[220px] text-sm"
       >
         <option value="">— no board —</option>
         {boards.map((board) => (
@@ -178,9 +189,10 @@ function BoardSelect({
             onCreated(id);
           }
         }}
-        className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-500 disabled:opacity-50 transition active:scale-95"
+        className="inline-flex items-center gap-1.5 rounded-lg bg-forest px-4 py-2.5 text-[13px] font-semibold text-paper shadow-[0_14px_30px_-16px_rgba(11,59,99,0.55)] transition hover:bg-forest-deep disabled:opacity-50"
       >
-        {loading ? "Creating…" : "+ New board"}
+        <Plus className="h-4 w-4" aria-hidden />
+        {loading ? "Creating…" : "New board"}
       </button>
     </>
   );
@@ -191,13 +203,13 @@ function EmptySlot({ onAdd }: { onAdd: () => void }) {
     <button
       type="button"
       onClick={onAdd}
-      className="border-2 border-dashed border-white/10 rounded-2xl bg-white/5 p-8 text-center hover:border-indigo-500/50 hover:bg-white/10 transition flex flex-col items-center justify-center min-h-48 group"
+      className="group flex min-h-48 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-rule bg-paper p-8 text-center transition hover:border-clay/50 hover:bg-cream/40"
     >
-      <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-dashed border-white/20 text-slate-400 group-hover:border-indigo-500 group-hover:text-indigo-400 transition mb-2">
-        <span className="text-xl">+</span>
+      <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl border border-dashed border-rule text-ink-soft transition group-hover:border-clay group-hover:text-clay">
+        <Plus className="h-4 w-4" aria-hidden />
       </div>
-      <span className="text-sm font-medium text-slate-300">Add widget</span>
-      <span className="text-xs text-slate-500 mt-1">Pick data, SQL, or a prompt</span>
+      <span className="text-sm font-medium text-ink">Add widget</span>
+      <span className="mt-1 text-xs text-ink-soft">Pick data, SQL, or a prompt</span>
     </button>
   );
 }
@@ -217,27 +229,21 @@ function WidgetCard({
   const [removing, setRemoving] = useState(false);
 
   return (
-    <div className="border border-white/10 rounded-2xl bg-white/5 flex flex-col min-h-64 shadow-sm hover:border-indigo-500/50 hover:bg-white/10 transition">
-      <div className="p-4 border-b border-white/10 rounded-t-2xl flex items-start justify-between gap-2">
+    <div className="flex min-h-64 flex-col rounded-2xl border border-rule bg-paper shadow-[0_20px_50px_-40px_rgba(10,31,51,0.5)] transition hover:border-clay/40">
+      <div className="flex items-start justify-between gap-2 rounded-t-2xl border-b border-rule bg-paper-deep/40 p-4">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-white truncate" title={widget.title}>
+          <p className="truncate text-sm font-medium text-ink" title={widget.title}>
             {widget.title}
           </p>
-          <p className="text-xs text-slate-400 mt-1 flex gap-2">
-            <span className="px-2 py-0.5 rounded bg-white/10 text-[10px] font-medium text-slate-400">
+          <p className="mt-1 flex gap-2 text-xs text-ink-soft">
+            <span className="rounded bg-cream px-2 py-0.5 font-code text-[9px] uppercase tracking-[0.1em] text-clay">
               {widget.mode}
             </span>
-            <span className="px-2 py-0.5 rounded bg-white/10 text-[10px] font-medium text-slate-400">
+            <span className="rounded bg-cream px-2 py-0.5 font-code text-[9px] uppercase tracking-[0.1em] text-clay">
               {widget.chartKind}
             </span>
             {widget.status !== "OK" && (
-              <span
-                className={`px-2 py-0.5 rounded text-[10px] font-medium ${
-                  widget.status === "OK"
-                    ? "bg-emerald-500/20 text-emerald-400"
-                    : "bg-red-500/20 text-red-400"
-                }`}
-              >
+              <span className="rounded bg-red-100 px-2 py-0.5 font-code text-[9px] uppercase tracking-[0.08em] text-red-700">
                 {widget.status}
               </span>
             )}
@@ -247,7 +253,7 @@ function WidgetCard({
           <button
             type="button"
             onClick={onEdit}
-            className="text-xs font-medium px-2.5 py-1.5 rounded border border-white/20 text-slate-300 hover:bg-white/10 hover:border-white/30 transition"
+            className="rounded-md border border-rule bg-paper px-2.5 py-1.5 text-[11px] font-medium text-ink transition hover:border-ink/20 hover:bg-cream"
             title="Edit widget"
           >
             Edit
@@ -264,7 +270,7 @@ function WidgetCard({
                 setRemoving(false);
               }
             }}
-            className="text-xs font-medium px-2.5 py-1.5 rounded border border-white/20 text-red-400 hover:bg-red-500/10 hover:text-red-300 hover:border-red-500/50 disabled:opacity-50 transition"
+            className="rounded-md border border-rule bg-paper px-2.5 py-1.5 text-[11px] font-medium text-ink-soft transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
             title="Remove widget"
           >
             {removing ? "…" : "Delete"}
@@ -274,12 +280,12 @@ function WidgetCard({
 
       <div className="p-4 flex-1">
         {widget.status !== "OK" ? (
-          <div className="p-3 rounded-xl bg-red-500/10 text-red-400 text-xs whitespace-pre-wrap border border-red-500/20">
+          <div className="whitespace-pre-wrap rounded-lg border border-red-200 bg-red-50 p-3 text-xs leading-5 text-red-700">
             {widget.status === "NEEDS_CLARIFICATION" ? "Needs clarification: " : "Failed: "}
             {widget.errorMessage ?? "unknown error"}
           </div>
         ) : widget.result ? (
-          <div className="h-48 overflow-hidden rounded-xl border border-white/10">
+          <div className="h-48 overflow-hidden rounded-xl border border-rule bg-paper p-2">
             <ResultView
               result={widget.result}
               defaultView="auto"
@@ -287,7 +293,7 @@ function WidgetCard({
             />
           </div>
         ) : (
-          <p className="text-sm text-slate-400">No result snapshot.</p>
+          <p className="text-[13px] text-ink-soft">No result snapshot.</p>
         )}
       </div>
     </div>
@@ -327,39 +333,49 @@ function WidgetEditor({
   );
 
   return (
-    <div className="fixed inset-0 bg-[#0a0b12]/80 flex items-center justify-center z-50 p-4 backdrop-blur-sm animate-fade-in">
-      <div className="bg-white/5 rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-5 border border-white/10">
-        <div className="flex items-center justify-between">
-          <h3 className="font-bold tracking-tight text-white">
-            {existing ? "Edit widget" : `New widget — slot ${editor.slot + 1}`}
-          </h3>
-          <button type="button" onClick={onClose} className="text-slate-400 hover:text-white text-xl leading-none rounded-full p-1 hover:bg-white/10 transition">
-            ×
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-night/60 p-4 backdrop-blur-sm animate-fade-in">
+      <div className="max-h-[90vh] w-full max-w-lg space-y-5 overflow-y-auto rounded-2xl border border-rule bg-paper p-6 shadow-2xl">
+        <div className="flex items-start justify-between gap-3 border-b border-rule pb-4">
+          <div>
+            <p className="font-code text-[9px] uppercase tracking-[0.16em] text-clay">
+              {existing ? "Edit widget" : `Slot ${editor.slot + 1}`}
+            </p>
+            <h3 className="mt-1 font-display text-xl font-bold tracking-[-0.02em] text-ink">
+              {existing ? "Edit widget" : "New widget"}
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close editor"
+            className="rounded-lg p-1.5 text-ink-soft transition hover:bg-cream hover:text-ink"
+          >
+            <X className="h-4 w-4" aria-hidden />
           </button>
         </div>
 
         {formError && (
-          <div className="p-3 rounded-xl bg-red-500/10 text-red-400 text-sm border border-red-500/20">{formError}</div>
+          <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-[12px] leading-5 text-red-700">{formError}</div>
         )}
 
         <div>
-          <label className="block text-sm font-medium text-slate-300 mb-1">Title</label>
+          <label className="mb-1 block text-[12px] font-semibold text-ink">Title</label>
           <input
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g. Top products"
-            className="w-full border border-white/20 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
+            className="input-refined text-sm"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-slate-300 mb-1">Data source</label>
+          <label className="mb-1 block text-[12px] font-semibold text-ink">Data source</label>
           <select
             required
             value={dataSourceId}
             onChange={(e) => setDataSourceId(e.target.value)}
-            className="w-full border border-white/20 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
+            className="input-refined text-sm"
           >
             <option value="" disabled>
               {dsLoading ? "Loading…" : "Select a data source"}
@@ -373,7 +389,7 @@ function WidgetEditor({
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-slate-300 mb-1">Input</label>
+          <label className="mb-1 block text-[12px] font-semibold text-ink">Input</label>
           <div className="grid grid-cols-3 gap-2">
             <ModeButton active={mode === "MANUAL"} label="Pick a table" onClick={() => setMode("MANUAL")} />
             <ModeButton active={mode === "SQL"} label="Write SQL" onClick={() => setMode("SQL")} />
@@ -385,7 +401,7 @@ function WidgetEditor({
                 required
                 value={tableName}
                 onChange={(e) => setTableName(e.target.value)}
-                className="w-full border border-white/20 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
+                className="input-refined text-sm"
               >
                 <option value="" disabled>
                   Select a table
@@ -404,7 +420,7 @@ function WidgetEditor({
                 value={sqlText}
                 onChange={(e) => setSqlText(e.target.value)}
                 placeholder="SELECT * FROM users LIMIT 100"
-                className="w-full border border-white/20 rounded-xl px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
+                className="input-refined font-mono text-sm"
               />
             )}
             {mode === "QUESTION" && (
@@ -414,14 +430,14 @@ function WidgetEditor({
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
                 placeholder="e.g. Monthly revenue for the last 12 months"
-                className="w-full border border-white/20 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
+                className="input-refined text-sm"
               />
             )}
           </div>
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-slate-300 mb-1">Render as</label>
+          <label className="mb-1 block text-[12px] font-semibold text-ink">Render as</label>
           <div className="grid grid-cols-4 gap-2">
             {(["TABLE", "BAR", "LINE", "PIE"] as const).map((kind) => (
               <ModeButton
@@ -436,7 +452,7 @@ function WidgetEditor({
 
         <div className="flex items-center justify-between gap-3 pt-1">
           {mode === "QUESTION" && (
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-ink-soft">
               Runs the AI pipeline — may take a few seconds.
             </span>
           )}
@@ -444,7 +460,7 @@ function WidgetEditor({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-white/20 text-slate-300 text-sm font-medium hover:bg-white/10 hover:border-white/30 transition"
+              className="rounded-lg border border-rule bg-paper px-4 py-2.5 text-[13px] font-medium text-ink transition hover:border-ink/25 hover:bg-cream"
             >
               Cancel
             </button>
@@ -479,7 +495,7 @@ function WidgetEditor({
                   );
                 }
               }}
-              className="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-500 hover:shadow-lg shadow-indigo-500/30 disabled:opacity-50 transition active:scale-95"
+              className="rounded-lg bg-forest px-4 py-2.5 text-[13px] font-semibold text-paper shadow-[0_14px_30px_-16px_rgba(11,59,99,0.55)] transition hover:bg-forest-deep disabled:opacity-50"
             >
               {saving ? "Running…" : existing ? "Update & run" : "Save & run"}
             </button>
@@ -503,10 +519,10 @@ function ModeButton({
     <button
       type="button"
       onClick={onClick}
-      className={`px-3 py-1.5 rounded-xl text-xs font-medium transition ${
+      className={`rounded-lg px-3 py-1.5 text-[11px] font-medium transition ${
         active
-          ? "bg-indigo-600 text-white shadow-sm shadow-indigo-500/30"
-          : "border border-white/20 text-slate-400 hover:bg-white/10 hover:border-white/30"
+          ? "bg-forest text-paper shadow-sm shadow-forest/20"
+          : "border border-rule bg-paper text-ink-soft hover:border-ink/20 hover:bg-cream hover:text-ink"
       }`}
     >
       {label}

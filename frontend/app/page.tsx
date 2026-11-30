@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import LiveConsole from "./components/landing/LiveConsole";
 import HeroSlider from "./components/landing/HeroSlider";
+import BrandLogo from "./components/BrandLogo";
 
 /**
  * Marketing landing page. White paper, ocean ink, blue and sky — an editorial
@@ -706,11 +707,11 @@ export default function LandingPage() {
         <div className="mx-auto w-full max-w-[1280px] px-6 py-14 lg:px-10">
           <div className="grid gap-10 lg:grid-cols-12">
             <div className="lg:col-span-4">
-              <Link href="/" className="flex items-baseline gap-1.5" aria-label="WhyQL home">
+              <Link href="/" className="flex items-center gap-2.5" aria-label="WhyQL home">
+                <BrandLogo className="h-10" />
                 <span className="font-display text-[28px] font-extrabold leading-none tracking-[-0.04em] text-ink">
                   WhyQL
                 </span>
-                <span className="mb-0.5 h-1.5 w-1.5 rounded-full bg-clay" aria-hidden />
               </Link>
               <p className="mt-3 max-w-xs text-[13px] leading-6 text-ink-soft">
                 Verified computation for your own database — question in, proof

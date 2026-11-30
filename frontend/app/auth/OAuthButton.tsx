@@ -14,7 +14,7 @@ export function OAuthButton({
     <button
       type="button"
       onClick={() => startOAuth(provider)}
-      className="w-full py-2.5 rounded-xl border border-white/20 bg-white/5 text-slate-200 text-sm font-medium hover:bg-white/10 hover:border-white/30 flex items-center justify-center gap-2 shadow-sm transition"
+      className="flex w-full items-center justify-center gap-2 rounded-lg border border-rule bg-paper px-4 py-2.5 text-[13px] font-medium text-ink transition hover:border-ink/20 hover:bg-paper-deep"
     >
       {provider === "github" ? <GitHubMark /> : null}
       {label}

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { authLogin } from "@/lib/auth";
 import { OAuthButton } from "@/app/auth/OAuthButton";
 import { VerifyOtpForm } from "@/app/auth/VerifyOtpForm";
+import { AuthShell } from "@/app/auth/AuthShell";
 import Link from "next/link";
 
 export default function LoginPage() {
@@ -40,131 +41,124 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#0a0b12]">
-      <div className="p-8 border border-white/10 rounded-2xl bg-white/5 shadow-sm w-full max-w-md animate-fade-in">
-        {step === "login" ? (
-          <>
-            <div className="mb-6">
-              <div className="flex items-center gap-2 mb-2">
-                <div className="h-8 w-8 rounded-xl bg-indigo-500 text-white flex items-center justify-center font-bold text-sm">
-                  Q
-                </div>
-                <h2 className="text-xl font-bold tracking-tight text-white">Log in</h2>
-              </div>
-              <p className="text-sm text-slate-400">Welcome back. Sign in to your account.</p>
+    <AuthShell
+      eyebrow={step === "login" ? "Account access" : "Email verification"}
+      title={step === "login" ? "Log in" : "Verify your email"}
+      description={
+        step === "login"
+          ? "Welcome back. Sign in to keep asking questions of your data."
+          : `Enter the 6-digit code sent to ${email || "your inbox"}.`
+      }
+    >
+      {step === "login" ? (
+        <>
+          {expiredBanner && (
+            <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[12px] text-amber-800">
+              {expiredBanner}
             </div>
-            {expiredBanner && (
-              <div className="mb-4 p-3 rounded-xl bg-amber-500/10 text-amber-400 text-sm border border-amber-500/20">
-                {expiredBanner}
-              </div>
-            )}
-            {error && (
-              <div className="mb-4 p-3 rounded-xl bg-red-500/10 text-red-400 text-sm border border-red-500/20">
-                {error}
-              </div>
-            )}
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1.5">
-                  Email
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full border border-white/20 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1.5">
-                  Password
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full border border-white/20 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
-                />
-              </div>
-              <button
-                type="submit"
-                className="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-medium hover:bg-indigo-500 hover:shadow-lg shadow-indigo-500/30 disabled:opacity-50 transition active:scale-95"
-                disabled={!email || !password}
-              >
-                Log in
-              </button>
-            </form>
-            <div className="my-6 flex items-center gap-3 text-xs text-slate-400">
-              <span className="h-px flex-1 bg-white/10" />
-              or
-              <span className="h-px flex-1 bg-white/10" />
+          )}
+          {error && (
+            <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-[12px] text-red-700">
+              {error}
             </div>
-            <div className="space-y-2">
-              <OAuthButton provider="github" label="Continue with GitHub" />
-              <OAuthButton provider="google" label="Continue with Google" />
+          )}
+
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label className="mb-1.5 block text-[12px] font-semibold text-ink">
+                Email
+              </label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="input-refined"
+                placeholder="you@company.com"
+              />
             </div>
-            <p className="mt-5 text-sm text-center text-slate-400">
-              Need to verify your email?{" "}
-              <button
-                type="button"
-                onClick={() => {
-                  if (!email) {
-                    setError("Enter your email above first, then open the verification form.");
-                    return;
-                  }
-                  setError("");
-                  setStep("verify");
-                }}
-                className="text-indigo-400 hover:underline font-medium"
-              >
-                Enter verification code
-              </button>
-            </p>
-            <p className="mt-6 text-sm text-center text-slate-400">
-              Don&apos;t have an account?{" "}
-              <Link href="/register" className="text-indigo-400 hover:underline font-medium">
-                Register
-              </Link>
-            </p>
-          </>
-        ) : (
-          <>
-            <div className="mb-6">
-              <div className="flex items-center gap-2 mb-2">
-                <div className="h-8 w-8 rounded-xl bg-indigo-500 text-white flex items-center justify-center font-bold text-sm">
-                  Q
-                </div>
-                <h2 className="text-xl font-bold tracking-tight text-white">
-                  Verify email
-                </h2>
-              </div>
-              <p className="text-sm text-slate-400">Enter the 6-digit code sent to your inbox.</p>
+            <div>
+              <label className="mb-1.5 block text-[12px] font-semibold text-ink">
+                Password
+              </label>
+              <input
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="input-refined"
+                placeholder="Your password"
+              />
             </div>
-            {error && (
-              <div className="mb-4 p-3 rounded-xl bg-red-500/10 text-red-400 text-sm border border-red-500/20">
-                {error}
-              </div>
-            )}
-            <VerifyOtpForm
-              email={email}
-              onVerified={() => {
-                window.location.href = "/";
+            <button
+              type="submit"
+              className="w-full rounded-lg bg-forest px-4 py-2.5 text-[13px] font-semibold text-paper shadow-[0_14px_30px_-16px_rgba(11,59,99,0.55)] transition hover:bg-forest-deep disabled:opacity-50"
+              disabled={!email || !password}
+            >
+              Log in
+            </button>
+          </form>
+
+          <div className="my-6 flex items-center gap-3 text-[11px] uppercase tracking-[0.12em] text-ink-soft">
+            <span className="h-px flex-1 bg-rule" />
+            or
+            <span className="h-px flex-1 bg-rule" />
+          </div>
+
+          <div className="space-y-2">
+            <OAuthButton provider="github" label="Continue with GitHub" />
+            <OAuthButton provider="google" label="Continue with Google" />
+          </div>
+
+          <p className="mt-5 text-center text-[12px] text-ink-soft">
+            Need to verify your email?{" "}
+            <button
+              type="button"
+              onClick={() => {
+                if (!email) {
+                  setError("Enter your email above first, then open the verification form.");
+                  return;
+                }
+                setError("");
+                setStep("verify");
               }}
-            />
-            <p className="mt-5 text-sm text-center text-slate-400">
-              <button
-                type="button"
-                onClick={() => setStep("login")}
-                className="text-indigo-400 hover:underline font-medium"
-              >
-                Back to login
-              </button>
-            </p>
-          </>
-        )}
-      </div>
-    </div>
+              className="font-semibold text-forest hover:underline"
+            >
+              Enter verification code
+            </button>
+          </p>
+
+          <p className="mt-4 border-t border-rule pt-4 text-center text-[12px] text-ink-soft">
+            Don&apos;t have an account?{" "}
+            <Link href="/register" className="font-semibold text-forest hover:underline">
+              Create one
+            </Link>
+          </p>
+        </>
+      ) : (
+        <>
+          {error && (
+            <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-[12px] text-red-700">
+              {error}
+            </div>
+          )}
+          <VerifyOtpForm
+            email={email}
+            onVerified={() => {
+              window.location.href = "/";
+            }}
+          />
+          <p className="mt-5 text-center text-[12px] text-ink-soft">
+            <button
+              type="button"
+              onClick={() => setStep("login")}
+              className="font-semibold text-forest hover:underline"
+            >
+              Back to login
+            </button>
+          </p>
+        </>
+      )}
+    </AuthShell>
   );
 }

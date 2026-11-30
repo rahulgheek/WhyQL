@@ -146,34 +146,47 @@ export default function DataSourcesPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0b12]">
-      <main className="max-w-7xl mx-auto py-8 px-6 flex flex-col lg:flex-row gap-8 animate-fade-in">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-white mb-1">Data Sources</h1>
-              <p className="text-sm text-slate-400">
-                Connect a database so you can ask questions against it. WhyQL only
-                ever runs read-only queries.
-              </p>
-            </div>
-          </div>
+    <div className="min-h-screen bg-paper-deep">
+      <main className="mx-auto flex max-w-7xl flex-col gap-8 px-6 py-10 animate-fade-in lg:flex-row lg:py-12">
+        <div className="min-w-0 flex-1">
+          <header className="mb-8">
+            <p className="font-code text-[10px] uppercase tracking-[0.18em] text-ink-soft">
+              Workspace / Connections
+            </p>
+            <h1 className="mt-2 font-display text-[34px] font-bold leading-none tracking-[-0.04em] text-ink">
+              Data sources
+            </h1>
+            <p className="mt-3 max-w-xl text-[13px] leading-6 text-ink-soft">
+              Connect a database so you can ask questions against it. WhyQL only
+              ever runs read-only queries.
+            </p>
+          </header>
 
           <div className="grid gap-6 lg:grid-cols-2 items-start">
-            <form onSubmit={handleAdd} className="p-6 border border-white/10 rounded-2xl bg-white/5 shadow-sm space-y-4">
-              <h3 className="font-semibold text-white">Add data source</h3>
+            <form
+              onSubmit={handleAdd}
+              className="space-y-4 rounded-2xl border border-rule bg-paper p-6 shadow-[0_24px_60px_-48px_rgba(10,31,51,0.45)]"
+            >
+              <div className="flex items-center justify-between border-b border-rule pb-4">
+                <h3 className="font-display text-lg font-semibold tracking-[-0.02em] text-ink">
+                  Add a connection
+                </h3>
+                <span className="font-code text-[9px] uppercase tracking-[0.14em] text-clay">
+                  Read-only
+                </span>
+              </div>
               {error && (
-                <div className="p-3 rounded-xl bg-red-500/10 text-red-400 text-sm border border-red-500/20">
+                <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-[12px] leading-5 text-red-700">
                   {error}
                 </div>
               )}
               {success && (
-                <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-400 text-sm border border-emerald-500/20">
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-[12px] leading-5 text-emerald-700">
                   {success}
                 </div>
               )}
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1.5">
+                <label className="mb-1.5 block text-[12px] font-semibold text-ink">
                   Name
                 </label>
                 <input
@@ -181,24 +194,24 @@ export default function DataSourcesPage() {
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full border border-white/20 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
+                  className="input-refined"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1.5">
+                <label className="mb-1.5 block text-[12px] font-semibold text-ink">
                   Engine
                 </label>
                 <select
                   value={engine}
                   onChange={(e) => setEngine(e.target.value)}
-                  className="w-full border border-white/20 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
+                  className="input-refined"
                 >
                   <option value="POSTGRES">PostgreSQL</option>
                   <option value="MYSQL">MySQL</option>
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1.5">
+                <label className="mb-1.5 block text-[12px] font-semibold text-ink">
                   JDBC URL
                 </label>
                 <input
@@ -209,81 +222,91 @@ export default function DataSourcesPage() {
                   placeholder={
                     ENGINE_SCHEME[engine] + "host[:port]/database"
                   }
-                  className={`w-full border rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition ${
-                    check.level === "error" ? "border-red-500" : "border-white/20"
-                  }`}
+                  className={`input-refined ${check.level === "error" ? "is-error" : ""}`}
                 />
                 {check.message && (
                   <p
                     className={`mt-1.5 text-xs ${
                       check.level === "error"
-                        ? "text-red-400"
+                        ? "text-red-700"
                         : check.level === "warn"
-                          ? "text-amber-400"
-                          : "text-emerald-400"
+                          ? "text-amber-700"
+                          : "text-emerald-700"
                     }`}
                   >
-                    {check.level === "ok" ? "✓ " : check.level === "warn" ? "⚠ " : "✕ "}
                     {check.message}
                   </p>
                 )}
               </div>
               <div className="grid gap-4 lg:grid-cols-2">
                 <div>
-                  <label className="block text-sm font-medium text-slate-300 mb-1.5">
+                  <label className="mb-1.5 block text-[12px] font-semibold text-ink">
                     Username
                   </label>
                   <input
                     type="text"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    className="w-full border border-white/20 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
+                    className="input-refined"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-300 mb-1.5">
+                  <label className="mb-1.5 block text-[12px] font-semibold text-ink">
                     Password
                   </label>
                   <input
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full border border-white/20 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
+                    className="input-refined"
                   />
                 </div>
               </div>
               <button
                 type="submit"
-                className="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-medium hover:bg-indigo-500 hover:shadow-lg shadow-indigo-500/30 disabled:opacity-50 transition active:scale-95"
+                className="w-full rounded-lg bg-forest px-4 py-2.5 text-[13px] font-semibold text-paper shadow-[0_14px_30px_-16px_rgba(11,59,99,0.55)] transition hover:bg-forest-deep disabled:opacity-50"
                 disabled={submitBlocked}
               >
                 Test &amp; Add
               </button>
               {check.level === "error" && !!name && (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-ink-soft">
                   Fix the URL problem above to enable testing.
                 </p>
               )}
             </form>
 
-            <div className="p-6 border border-white/10 rounded-2xl bg-white/5 shadow-sm">
-              <h3 className="font-semibold text-white mb-4">Your data sources</h3>
+            <div className="rounded-2xl border border-rule bg-paper p-6 shadow-[0_24px_60px_-48px_rgba(10,31,51,0.45)]">
+              <div className="mb-4 flex items-center justify-between border-b border-rule pb-4">
+                <h3 className="font-display text-lg font-semibold tracking-[-0.02em] text-ink">
+                  Your data sources
+                </h3>
+                <span className="font-code text-[9px] uppercase tracking-[0.14em] text-ink-soft">
+                  {(data as any)?.dataSources?.length ?? 0} connected
+                </span>
+              </div>
               {loading ? (
-                <p className="text-slate-400">Loading...</p>
+                <p className="text-[13px] text-ink-soft animate-gentle-pulse">Loading…</p>
               ) : queryError ? (
-                <p className="text-sm text-red-400">{queryError.message}</p>
+                <p className="text-[13px] text-red-700">{queryError.message}</p>
               ) : (data as any)?.dataSources?.length === 0 ? (
-                <p className="text-xs text-slate-500">
+                <p className="rounded-lg border border-dashed border-rule bg-paper-deep/40 px-3.5 py-6 text-center text-xs leading-5 text-ink-soft">
                   Nothing yet — the manual on the right shows exactly what to paste.
                 </p>
               ) : (
                 <ul className="space-y-2">
                   {(data as any)?.dataSources?.map((ds: any) => (
-                    <li key={ds.id} className="p-3 border border-white/10 rounded-xl bg-white/5 text-sm hover:bg-white/10 transition">
-                      <div className="font-medium text-white">{ds.name}</div>
-                      <div className="text-xs text-slate-400">
-                        {ds.engine} · {ds.sandbox ? "sandbox" : "live"}
+                    <li
+                      key={ds.id}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-rule bg-paper-deep/40 px-3.5 py-3 text-sm transition hover:border-clay/30 hover:bg-cream/50"
+                    >
+                      <div>
+                        <div className="font-medium text-ink">{ds.name}</div>
+                        <div className="font-code text-[10px] uppercase tracking-[0.1em] text-ink-soft">
+                          {ds.engine} · {ds.sandbox ? "sandbox" : "live"}
+                        </div>
                       </div>
+                      <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden />
                     </li>
                   ))}
                 </ul>
@@ -329,30 +352,35 @@ const EXAMPLES: { label: string; url: string; note: string }[] = [
 function ConnectionManual({ engine }: { engine: string }) {
   const scheme = ENGINE_SCHEME[engine] ?? "jdbc:postgresql://";
   return (
-    <aside className="w-full lg:w-96 shrink-0">
-      <div className="sticky top-8 p-5 border border-white/10 rounded-2xl bg-white/5 shadow-sm space-y-5 text-sm">
-        <div className="space-y-1">
-          <h3 className="font-semibold text-white">Connection manual</h3>
-          <p className="text-xs text-slate-400">
+    <aside className="w-full shrink-0 lg:w-[360px]">
+      <div className="sticky top-24 space-y-5 rounded-2xl border border-rule bg-paper p-5 text-sm shadow-[0_24px_60px_-48px_rgba(10,31,51,0.45)]">
+        <div className="space-y-1 border-b border-rule pb-4">
+          <p className="font-code text-[9px] uppercase tracking-[0.16em] text-clay">
+            Reference
+          </p>
+          <h3 className="mt-1 font-display text-lg font-semibold tracking-[-0.02em] text-ink">
+            Connection manual
+          </h3>
+          <p className="text-xs leading-5 text-ink-soft">
             What actually works — and how to read the error when it does not.
           </p>
         </div>
 
         <div className="space-y-2">
-          <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-1.5">
+          <h4 className="mb-1.5 font-code text-[9px] uppercase tracking-[0.16em] text-clay">
             The formula ({engine === "MYSQL" ? "MySQL" : "PostgreSQL"})
           </h4>
-          <div className="bg-white/5 border border-white/10 rounded-xl p-3">
-            <code className="text-xs text-slate-300 font-mono">
+          <div className="rounded-lg border border-rule bg-paper-deep/60 p-3">
+            <code className="font-mono text-xs text-forest">
               {scheme}HOST[:PORT]/DATABASE
             </code>
           </div>
-          <ul className="mt-2 space-y-1 text-xs text-slate-400 list-disc pl-4">
-            <li>HOST — the public hostname from your provider, or <code className="font-mono text-slate-300">localhost</code> for your machine
+          <ul className="mt-2 space-y-1 text-xs text-ink-soft list-disc pl-4">
+            <li>HOST — the public hostname from your provider, or <code className="font-mono text-ink">localhost</code> for your machine
             </li>
             <li>PORT — optional if standard: 5432 is Postgres default, 3306 is MySQL default
             </li>
-            <li>DATABASE — the name after the <code className="font-mono text-slate-300">/</code>; leaving it empty usually fails
+            <li>DATABASE — the name after the <code className="font-mono text-ink">/</code>; leaving it empty usually fails
             </li>
             <li>
               Engine selected on the form must match the URL prefix
@@ -360,58 +388,58 @@ function ConnectionManual({ engine }: { engine: string }) {
             </li>
             <li>
               Username/Password belong in the two fields below the URL — never attach
-              <code className="font-mono text-slate-300"> user=…</code> or password values into the URL itself
+              <code className="font-mono text-ink"> user=…</code> or password values into the URL itself
             </li>
           </ul>
         </div>
 
         <div className="space-y-2">
-          <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-1.5">
+          <h4 className="mb-1.5 font-code text-[9px] uppercase tracking-[0.16em] text-clay">
             Valid examples
           </h4>
           <ul className="space-y-2.5">
             {EXAMPLES.map((ex) => (
-              <li key={ex.label} className="border border-white/10 rounded-xl p-3 hover:border-indigo-500/50 transition">
-                <p className="text-xs font-medium text-white mb-1">{ex.label}</p>
-                <p className="text-[11px] font-mono text-slate-300 break-all bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5">
+              <li key={ex.label} className="rounded-lg border border-rule bg-paper-deep/30 p-3 transition hover:border-clay/40">
+                <p className="mb-1 text-xs font-medium text-ink">{ex.label}</p>
+                <p className="break-all rounded-md border border-rule bg-paper px-2.5 py-1.5 font-mono text-[11px] text-clay">
                   {ex.url}
                 </p>
-                <p className="text-[11px] text-slate-400 mt-1.5">{ex.note}</p>
+                <p className="mt-1.5 text-[11px] leading-5 text-ink-soft">{ex.note}</p>
               </li>
             ))}
           </ul>
         </div>
 
         <div className="space-y-2">
-          <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-1.5">
+          <h4 className="mb-1.5 font-code text-[9px] uppercase tracking-[0.16em] text-clay">
             Not valid
           </h4>
-          <ul className="space-y-1.5 text-xs text-slate-400">
-            <li><code className="text-red-400 font-mono">postgresql://host/db</code> — missing <code className="font-mono text-slate-300">jdbc:</code> prefix</li>
-            <li><code className="text-red-400 font-mono">{scheme}host</code> — no <code className="font-mono text-slate-300">/database</code> part</li>
-            <li><code className="text-red-400 font-mono">jdbc:postgresql://host/db</code> chosen while engine = MySQL (scheme must match)</li>
-            <li><code className="text-red-400 font-mono">{scheme}localhost:3306/db</code> for a <em className="text-white">cloud</em> database — localhost is your own machine, the app cannot reach its DB until it runs in local mode</li>
+          <ul className="space-y-1.5 text-xs text-ink-soft">
+            <li><code className="font-mono text-red-600">postgresql://host/db</code> — missing <code className="font-mono text-ink">jdbc:</code> prefix</li>
+            <li><code className="font-mono text-red-600">{scheme}host</code> — no <code className="font-mono text-ink">/database</code> part</li>
+            <li><code className="font-mono text-red-600">jdbc:postgresql://host/db</code> chosen while engine = MySQL (scheme must match)</li>
+            <li><code className="font-mono text-red-600">{scheme}localhost:3306/db</code> for a <em className="text-ink">cloud</em> database — localhost is your own machine, the app cannot reach its DB until it runs in local mode</li>
           </ul>
         </div>
 
         <div className="space-y-2">
-          <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-1.5">
+          <h4 className="mb-1.5 font-code text-[9px] uppercase tracking-[0.16em] text-clay">
             Errors and what they confess
           </h4>
-          <ul className="space-y-1.5 text-xs text-slate-400">
-            <li><b className="text-white">Username or password was rejected</b> — the server answered but refused the login: wrong password, wrong username, or the account does not exist. On Neon/Supabase, reset the password from the dashboard and paste carefully (no quotes, no spaces).</li>
-            <li><b className="text-white">Database does not exist</b> — the host is right but the name after <code className="font-mono text-slate-300">/</code> is wrong.</li>
-            <li><b className="text-white">Could not reach the database server</b> — wrong host/port, the provider blocks your IP (add it to their IP allowlist), or the database is paused (Neon free tiers scale to zero).</li>
-            <li><b className="text-white">Host name could not be resolved</b> — typo in the host, or you pasted only part of it.</li>
-            <li><b className="text-white">Host resolves to a blocked (internal) address</b> — you pointed at a private/localhost address while the app runs in cloud mode; run locally or allowlist the host.</li>
-            <li><b className="text-white">URL scheme does not match the engine</b> — postgres URL with engine MySQL or vice versa.</li>
+          <ul className="space-y-1.5 text-xs text-ink-soft">
+            <li><b className="text-ink">Username or password was rejected</b> — the server answered but refused the login: wrong password, wrong username, or the account does not exist. On Neon/Supabase, reset the password from the dashboard and paste carefully (no quotes, no spaces).</li>
+            <li><b className="text-ink">Database does not exist</b> — the host is right but the name after <code className="font-mono text-ink">/</code> is wrong.</li>
+            <li><b className="text-ink">Could not reach the database server</b> — wrong host/port, the provider blocks your IP (add it to their IP allowlist), or the database is paused (Neon free tiers scale to zero).</li>
+            <li><b className="text-ink">Host name could not be resolved</b> — typo in the host, or you pasted only part of it.</li>
+            <li><b className="text-ink">Host resolves to a blocked (internal) address</b> — you pointed at a private/localhost address while the app runs in cloud mode; run locally or allowlist the host.</li>
+            <li><b className="text-ink">URL scheme does not match the engine</b> — postgres URL with engine MySQL or vice versa.</li>
           </ul>
         </div>
 
-        <p className="text-xs text-slate-400 border-t border-white/10 pt-3">
-          The database user only needs <b className="text-white">read</b> access — WhyQL is read-only by design
+        <p className="border-t border-rule pt-3 text-xs leading-5 text-ink-soft">
+          The database user only needs <b className="text-ink">read</b> access — WhyQL is read-only by design
           ({""}
-          <Link href="/ask" className="text-indigo-400 hover:underline">
+          <Link href="/ask" className="font-semibold text-forest hover:underline">
             try a question
           </Link>
           ). A read-only role is safer and satisfies the superuser warning.

@@ -77,10 +77,25 @@ const MAX_CATEGORIES = 30;
 const MAX_SERIES = 4;
 const MAX_PIE_SLICES = 8;
 
+/** Editorial palette: deep blues, sea glass, moss and muted clay. */
 const PALETTE = [
-  "#818cf8", "#22d3ee", "#fbbf24", "#f87171",
-  "#c084fc", "#67e8f9", "#fb923c", "#4ade80",
+  "#0b3b63", "#2f6f9e", "#6fc2e8", "#3f8f6b",
+  "#c08a3e", "#8a6f9e", "#5a7186", "#b25f4a",
 ];
+
+const CHART_INK = "#0a1f33";
+const CHART_MUTED = "#5a7186";
+const CHART_RULE = "#d9e6f2";
+const CHART_PAPER = "#ffffff";
+
+const TOOLTIP_STYLE = {
+  backgroundColor: CHART_PAPER,
+  borderColor: CHART_RULE,
+  borderWidth: 1,
+  padding: [8, 10] as [number, number],
+  textStyle: { color: CHART_INK, fontSize: 11 },
+  extraCssText: "box-shadow: 0 18px 40px -24px rgba(10,31,51,0.5); border-radius: 8px;",
+};
 
 /**
  * Table + chart viewer for SQL results with editable chart settings.
@@ -127,8 +142,8 @@ export default function ResultView({
 
   if (!result || result.columns.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-6 rounded-xl border border-dashed border-white/10 bg-white/5 text-center">
-        <p className="text-sm text-slate-400">No result snapshot.</p>
+      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-rule bg-paper py-10 text-center">
+        <p className="text-[13px] text-ink-soft">No result snapshot.</p>
       </div>
     );
   }
@@ -171,7 +186,7 @@ export default function ResultView({
           />
         </div>
         <div className="flex items-center gap-1">
-          <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wide mr-1">
+          <span className="mr-1 font-code text-[9px] uppercase tracking-[0.14em] text-ink-soft">
             Chart
           </span>
           <KindToggle
@@ -211,7 +226,7 @@ export default function ResultView({
       ) : (
         <>
           {showChart && !resolved.renderable && (
-            <p className="mb-2 p-2.5 rounded-xl bg-amber-500/10 text-amber-400 text-xs border border-amber-500/20">
+            <p className="mb-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs leading-5 text-amber-700">
               {resolved.kind === "PIE"
                 ? "A pie chart needs one categorical column and one numeric column — showing the table instead."
                 : "This result cannot be drawn as that chart — showing the table instead."}
@@ -280,10 +295,10 @@ function ViewToggle({
     <button
       type="button"
       onClick={onClick}
-      className={`px-3 py-1.5 rounded-xl text-xs font-medium transition ${
+      className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
         active
-          ? "bg-indigo-600 text-white shadow-sm shadow-indigo-500/30"
-          : "border border-white/20 text-slate-400 hover:bg-white/10 hover:border-white/30"
+          ? "bg-forest text-paper shadow-sm shadow-forest/20"
+          : "border border-rule bg-paper text-ink-soft hover:border-ink/20 hover:bg-cream hover:text-ink"
       }`}
     >
       {label}
@@ -310,10 +325,10 @@ function KindToggle({
       disabled={disabled}
       title={title ?? label}
       onClick={onClick}
-      className={`px-2.5 py-1.5 rounded-xl text-xs font-medium transition disabled:opacity-40 disabled:cursor-not-allowed ${
+      className={`rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
         active
-          ? "bg-indigo-600 text-white shadow-sm shadow-indigo-500/30"
-          : "border border-white/20 text-slate-400 hover:bg-white/10 hover:border-white/30"
+          ? "bg-forest text-paper shadow-sm shadow-forest/20"
+          : "border border-rule bg-paper text-ink-soft hover:border-ink/20 hover:bg-cream hover:text-ink"
       }`}
     >
       {label}
@@ -331,15 +346,12 @@ function ResultTable({ result }: { result: ResultData }) {
       .filter((i) => i >= 0),
   );
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto rounded-xl border border-rule bg-paper">
       <table className="refined-table">
         <thead>
           <tr>
             {result.columns.map((col) => (
-              <th
-                key={col.name}
-                className="text-left font-medium text-slate-400 pb-2.5 pr-4 border-b border-white/10"
-              >
+              <th key={col.name} className="whitespace-nowrap">
                 {col.name}
               </th>
             ))}
@@ -347,10 +359,7 @@ function ResultTable({ result }: { result: ResultData }) {
         </thead>
         <tbody>
           {rows.map((row, rowIdx) => (
-            <tr
-              key={rowIdx}
-              className="border-b border-white/5 last:border-0 hover:bg-white/5 transition"
-            >
+            <tr key={rowIdx}>
               {result.columns.map((col, colIdx) => {
                 const value = (row as unknown[])[colIdx];
                 const isNumeric = numericCols.has(colIdx);
@@ -358,7 +367,7 @@ function ResultTable({ result }: { result: ResultData }) {
                   <td
                     key={col.name}
                     title={formatCell(value)}
-                    className={`py-1.5 pr-4 text-slate-300 max-w-xs truncate ${
+                    className={`max-w-xs truncate ${
                       isNumeric ? "text-right font-mono text-[12px]" : ""
                     }`}
                   >
@@ -371,7 +380,9 @@ function ResultTable({ result }: { result: ResultData }) {
         </tbody>
       </table>
       {result.truncated && (
-        <p className="text-xs text-slate-400 mt-2.5">Preview truncated.</p>
+        <p className="border-t border-rule px-3.5 py-2 text-[11px] text-ink-soft">
+          Preview truncated.
+        </p>
       )}
     </div>
   );
@@ -552,7 +563,7 @@ function pickPie(result: ResultData): { name: string; value: number }[] | null {
     for (const slice of named) {
       counts.set(slice.name, (counts.get(slice.name) ?? 0) + slice.value);
     }
-    let entries = [...counts.entries()];
+    const entries = [...counts.entries()];
     entries.sort((a, b) => b[1] - a[1]);
     const rest = entries.slice(MAX_PIE_SLICES - 1);
     slices = [
@@ -596,15 +607,23 @@ function EChart({ result, kind }: { result: ResultData; kind: "BAR" | "LINE" | "
       if (!slices) return null;
       return {
         color: PALETTE,
-        tooltip: { trigger: "item" },
-        legend: { top: 0, type: "scroll", textStyle: { fontSize: 11, color: "#94a3b8" } },
+        tooltip: { trigger: "item", ...TOOLTIP_STYLE },
+        legend: {
+          top: 0,
+          type: "scroll",
+          textStyle: { fontSize: 11, color: CHART_MUTED },
+          icon: "roundRect",
+          itemWidth: 9,
+          itemHeight: 9,
+        },
         series: [{
           type: "pie",
           radius: ["42%", "70%"],
           center: ["50%", "56%"],
           data: slices,
-          label: { formatter: "{b}: {d}%", fontSize: 11, color: "#94a3b8" },
-          itemStyle: { borderRadius: 4, borderColor: "#0a0b12", borderWidth: 2 },
+          label: { formatter: "{b}: {d}%", fontSize: 11, color: CHART_MUTED },
+          labelLine: { lineStyle: { color: CHART_RULE } },
+          itemStyle: { borderRadius: 4, borderColor: CHART_PAPER, borderWidth: 2 },
         }],
       } as ChartOption;
     }
@@ -613,8 +632,15 @@ function EChart({ result, kind }: { result: ResultData; kind: "BAR" | "LINE" | "
     return {
       color: PALETTE,
       grid: { left: 8, right: 12, top: 34, bottom: rotate ? 6 : 8, containLabel: true },
-      tooltip: { trigger: "axis" },
-      legend: { top: 0, type: "scroll", textStyle: { fontSize: 11, color: "#94a3b8" } },
+      tooltip: { trigger: "axis", ...TOOLTIP_STYLE },
+      legend: {
+        top: 0,
+        type: "scroll",
+        textStyle: { fontSize: 11, color: CHART_MUTED },
+        icon: "roundRect",
+        itemWidth: 9,
+        itemHeight: 9,
+      },
       xAxis: {
         type: "category",
         data: spec.categories,
@@ -624,15 +650,15 @@ function EChart({ result, kind }: { result: ResultData; kind: "BAR" | "LINE" | "
           fontSize: 10,
           width: 96,
           overflow: "truncate",
-          color: "#94a3b8",
+          color: CHART_MUTED,
         },
-        axisLine: { lineStyle: { color: "#334155" } },
+        axisLine: { lineStyle: { color: CHART_RULE } },
         axisTick: { show: false },
       },
       yAxis: {
         type: "value",
-        splitLine: { lineStyle: { color: "#1e293b" } },
-        axisLabel: { color: "#94a3b8", fontSize: 10 },
+        splitLine: { lineStyle: { color: CHART_RULE, type: "dashed" } },
+        axisLabel: { color: CHART_MUTED, fontSize: 10 },
       },
       series: spec.series.map((s) =>
         spec.kind === "line" || kind === "LINE"

@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { storeTokens } from "@/lib/tokenRefresh";
+import BrandLogo from "@/app/components/BrandLogo";
+import { AuthShell } from "@/app/auth/AuthShell";
 
 /**
  * Target of the backend's OAuth 303 redirect: the token pair rides in the URL
@@ -48,33 +50,28 @@ export default function OAuthCallbackPage() {
 
   if (step === "error") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0a0b12]">
-        <div className="p-8 border border-white/10 rounded-2xl bg-white/5 shadow-sm w-full max-w-md animate-fade-in">
-          <div className="flex items-center gap-2 mb-4">
-            <div className="h-8 w-8 rounded-xl bg-indigo-500 text-white flex items-center justify-center font-bold text-sm">
-              Q
-            </div>
-            <h2 className="text-xl font-bold tracking-tight text-white">Sign-in failed</h2>
-          </div>
-          <p className="text-sm text-slate-400 mb-6">{message}</p>
-          <Link
-            href="/login"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-500 hover:shadow-lg shadow-indigo-500/30 transition active:scale-95"
-          >
-            Back to login
-          </Link>
-        </div>
-      </div>
+      <AuthShell
+        eyebrow="OAuth sign-in"
+        title="Sign-in failed"
+        description={message}
+      >
+        <Link
+          href="/login"
+          className="inline-flex items-center gap-2 rounded-lg bg-forest px-4 py-2.5 text-[13px] font-semibold text-paper transition hover:bg-forest-deep"
+        >
+          Back to login
+        </Link>
+      </AuthShell>
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#0a0b12]">
-      <div className="flex flex-col items-center gap-3">
-        <div className="h-8 w-8 rounded-xl bg-indigo-500 text-white flex items-center justify-center font-bold text-sm animate-gentle-pulse">
-          Q
-        </div>
-        <p className="text-slate-400">Finishing sign-in…</p>
+    <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center bg-paper-deep px-4">
+      <div className="flex flex-col items-center gap-4">
+        <BrandLogo className="h-10 animate-gentle-pulse" />
+        <p className="font-code text-[10px] uppercase tracking-[0.18em] text-ink-soft">
+          Finishing sign-in…
+        </p>
       </div>
     </div>
   );

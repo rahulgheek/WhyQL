@@ -142,29 +142,32 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0b12]">
-      <main className="max-w-6xl mx-auto p-6 animate-fade-in">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-white mb-1">Dashboard</h1>
-            <p className="text-sm text-slate-400">
-              Your workspace at a glance — chats, connections and pinned answers.
-            </p>
-          </div>
-        </div>
+    <div className="min-h-screen bg-paper-deep">
+      <main className="mx-auto max-w-6xl px-6 py-10 animate-fade-in">
+        <header className="mb-7">
+          <p className="font-code text-[10px] uppercase tracking-[0.18em] text-ink-soft">
+            Workspace / Overview
+          </p>
+          <h1 className="mt-2 font-display text-[34px] font-bold leading-none tracking-[-0.04em] text-ink">
+            Dashboard
+          </h1>
+          <p className="mt-3 text-[13px] leading-6 text-ink-soft">
+            Your workspace at a glance — chats, connections and pinned answers.
+          </p>
+        </header>
 
         {/* ── Tab bar ── */}
-        <div className="mb-6 inline-flex p-1 rounded-xl border border-white/10 bg-white/5">
+        <div className="mb-7 inline-flex rounded-xl border border-rule bg-paper p-1 shadow-sm">
           {TABS.map((t) => (
             <button
               key={t.key}
               type="button"
               onClick={() => setTab(t.key)}
               className={
-                "px-4 py-1.5 rounded-lg text-sm font-medium transition " +
+                "rounded-lg px-4 py-1.5 text-[12px] font-semibold transition " +
                 (tab === t.key
-                  ? "bg-indigo-600 text-white shadow shadow-indigo-500/30"
-                  : "text-slate-400 hover:text-white")
+                  ? "bg-forest text-paper shadow-sm shadow-forest/20"
+                  : "text-ink-soft hover:text-ink")
               }
             >
               {t.label}
@@ -261,30 +264,36 @@ function OverviewTab({
         {stats.map((s) => (
           <div
             key={s.label}
-            className="p-5 rounded-2xl border border-white/10 bg-white/5 hover:border-indigo-500/40 transition"
+            className="rounded-2xl border border-rule bg-paper p-5 shadow-[0_20px_50px_-44px_rgba(10,31,51,0.5)] transition hover:border-clay/40"
           >
-            <p className="text-xs uppercase tracking-wider text-slate-500">{s.label}</p>
-            <p className="text-3xl font-bold text-white mt-2">{s.value}</p>
-            <p className="text-xs text-slate-500 mt-1">{s.hint}</p>
+            <p className="font-code text-[9px] uppercase tracking-[0.16em] text-ink-soft">
+              {s.label}
+            </p>
+            <p className="mt-2 font-display text-[38px] font-extrabold leading-none tracking-[-0.04em] text-forest">
+              {s.value}
+            </p>
+            <p className="mt-2 text-xs text-ink-soft">{s.hint}</p>
           </div>
         ))}
       </div>
 
       <section>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-semibold text-white">Recent chats</h2>
-          <Link href="/ask" className="text-xs text-indigo-400 hover:text-indigo-300">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-display text-lg font-semibold tracking-[-0.02em] text-ink">
+            Recent chats
+          </h2>
+          <Link href="/ask" className="text-xs font-semibold text-forest hover:underline">
             Start a new one →
           </Link>
         </div>
         {sessionsLoading ? (
-          <div className="h-16 flex items-center text-slate-400 text-sm animate-gentle-pulse">
+          <div className="h-16 flex items-center text-ink-soft text-sm animate-gentle-pulse">
             Loading chats…
           </div>
         ) : sessions.length === 0 ? (
-          <p className="text-sm text-slate-400 p-5 rounded-2xl border border-dashed border-white/10 bg-white/5">
+          <p className="rounded-2xl border border-dashed border-rule bg-paper p-5 text-sm text-ink-soft">
             No conversations yet — ask your first question from{" "}
-            <Link href="/ask" className="text-indigo-400 hover:underline">
+            <Link href="/ask" className="font-semibold text-forest hover:underline">
               Ask
             </Link>
             .
@@ -296,12 +305,12 @@ function OverviewTab({
                 <button
                   type="button"
                   onClick={() => openSession(s.id)}
-                  className="w-full text-left px-4 py-3 rounded-xl border border-white/10 bg-white/5 hover:border-indigo-500/50 hover:bg-white/10 transition flex items-center justify-between gap-3"
+                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-rule bg-paper px-4 py-3 text-left transition hover:border-clay/40 hover:bg-cream/40"
                 >
-                  <span className="text-sm text-white font-medium truncate">
+                  <span className="truncate text-sm font-medium text-ink">
                     {s.title || "Untitled chat"}
                   </span>
-                  <span className="text-xs text-slate-500 shrink-0">
+                  <span className="shrink-0 font-code text-[10px] text-ink-soft">
                     {s.messageCount} messages • {formatWhen(s.updatedAt)}
                   </span>
                 </button>
@@ -312,19 +321,21 @@ function OverviewTab({
       </section>
 
       <section>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-semibold text-white">Connections</h2>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-display text-lg font-semibold tracking-[-0.02em] text-ink">
+            Connections
+          </h2>
           <Link
             href="/datasources"
-            className="text-xs text-indigo-400 hover:text-indigo-300"
+            className="text-xs font-semibold text-forest hover:underline"
           >
             Manage credentials →
           </Link>
         </div>
         {sources.length === 0 ? (
-          <p className="text-sm text-slate-400 p-5 rounded-2xl border border-dashed border-white/10 bg-white/5">
+          <p className="rounded-2xl border border-dashed border-rule bg-paper p-5 text-sm text-ink-soft">
             No databases yet.{" "}
-            <Link href="/datasources" className="text-indigo-400 hover:underline">
+            <Link href="/datasources" className="font-semibold text-forest hover:underline">
               Add a data source
             </Link>
             .
@@ -334,12 +345,12 @@ function OverviewTab({
             {sources.map((ds) => (
               <span
                 key={ds.id}
-                className="px-3 py-1.5 text-xs rounded-full border border-white/10 bg-white/5 text-slate-300"
+                className="rounded-full border border-rule bg-paper px-3 py-1.5 text-xs text-ink shadow-sm"
               >
                 {ds.name}
-                <span className="text-slate-500 ml-1.5">({ds.engine})</span>
+                <span className="ml-1.5 font-code text-[10px] text-ink-soft">({ds.engine})</span>
                 {ds.sandbox && (
-                  <span className="text-emerald-400/80 ml-1.5">sandbox</span>
+                  <span className="text-emerald-700 ml-1.5">sandbox</span>
                 )}
               </span>
             ))}
@@ -390,18 +401,18 @@ function ChatsTab({
   return (
     <div className="space-y-4">
       {loading ? (
-        <div className="h-40 flex items-center justify-center text-slate-400 animate-gentle-pulse">
+        <div className="h-40 flex items-center justify-center text-ink-soft animate-gentle-pulse">
           Loading chats…
         </div>
       ) : sessions.length === 0 ? (
-        <div className="p-10 border border-dashed border-white/10 rounded-2xl bg-white/5 text-center">
-          <p className="text-sm text-slate-400 mb-5">
+        <div className="rounded-2xl border border-dashed border-rule bg-paper p-10 text-center">
+          <p className="mb-5 text-sm text-ink-soft">
             Nothing saved yet. Every conversation continues automatically — even
             after a refresh or restart.
           </p>
           <Link
             href="/ask"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-500 hover:shadow-lg shadow-indigo-500/30 transition active:scale-95"
+            className="inline-flex items-center gap-2 rounded-lg bg-forest px-4 py-2.5 text-[13px] font-semibold text-paper shadow-[0_14px_30px_-16px_rgba(11,59,99,0.55)] transition hover:bg-forest-deep"
           >
             Start your first chat
           </Link>
@@ -411,7 +422,7 @@ function ChatsTab({
           {sessions.map((s) => (
             <li
               key={s.id}
-              className="px-4 py-3 rounded-xl border border-white/10 bg-white/5 hover:border-indigo-500/40 transition"
+              className="rounded-xl border border-rule bg-paper px-4 py-3 transition hover:border-clay/40 hover:bg-cream/30"
             >
               {renamingId === s.id ? (
                 <div className="flex items-center gap-2">
@@ -429,14 +440,14 @@ function ChatsTab({
                   <button
                     type="button"
                     onClick={() => void submitRename(s.id)}
-                    className="text-xs font-medium px-3 py-1.5 rounded bg-indigo-600 text-white hover:bg-indigo-500 transition"
+                    className="rounded-md bg-forest px-3 py-1.5 text-xs font-semibold text-paper transition hover:bg-forest-deep"
                   >
                     Save
                   </button>
                   <button
                     type="button"
                     onClick={cancelRename}
-                    className="text-xs text-slate-400 hover:text-white px-2"
+                    className="text-xs text-ink-soft hover:text-ink px-2"
                   >
                     Cancel
                   </button>
@@ -448,10 +459,10 @@ function ChatsTab({
                     onClick={() => openSession(s.id)}
                     className="min-w-0 text-left flex-1"
                   >
-                    <p className="text-sm font-medium text-white truncate">
+                    <p className="text-sm font-medium text-ink truncate">
                       {s.title || "Untitled chat"}
                     </p>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-ink-soft mt-0.5">
                       {s.messageCount} messages • {formatWhen(s.updatedAt)}
                     </p>
                   </button>
@@ -459,14 +470,14 @@ function ChatsTab({
                     <button
                       type="button"
                       onClick={() => openSession(s.id)}
-                      className="text-xs font-medium px-3 py-1.5 rounded border border-white/15 text-slate-300 hover:bg-white/10 hover:text-white transition"
+                      className="rounded-md border border-rule bg-paper px-3 py-1.5 text-xs font-medium text-ink transition hover:border-ink/20 hover:bg-cream"
                     >
                       Open
                     </button>
                     <button
                       type="button"
                       onClick={() => startRename(s)}
-                      className="text-xs font-medium px-3 py-1.5 rounded border border-white/15 text-slate-300 hover:bg-white/10 hover:text-white transition"
+                      className="rounded-md border border-rule bg-paper px-3 py-1.5 text-xs font-medium text-ink transition hover:border-ink/20 hover:bg-cream"
                     >
                       Rename
                     </button>
@@ -474,7 +485,7 @@ function ChatsTab({
                       type="button"
                       onClick={() => void deleteSession(s.id)}
                       disabled={busySessionId === s.id}
-                      className="text-xs font-medium px-3 py-1.5 rounded border border-white/15 text-slate-400 hover:bg-red-500/10 hover:text-red-400 hover:border-red-500/50 disabled:opacity-50 transition"
+                      className="rounded-md border border-rule bg-paper px-3 py-1.5 text-xs font-medium text-ink-soft transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
                     >
                       {busySessionId === s.id ? "…" : "Delete"}
                     </button>
@@ -488,12 +499,12 @@ function ChatsTab({
 
       {/* Paging controls — one bounded window per request. */}
       {total > size && (
-        <div className="flex items-center justify-center gap-4 text-xs text-slate-400">
+        <div className="flex items-center justify-center gap-4 text-xs text-ink-soft">
           <button
             type="button"
             disabled={page === 0}
             onClick={() => onPage(page - 1)}
-            className="px-3 py-1.5 rounded-lg border border-white/15 disabled:opacity-40 hover:bg-white/10 transition"
+            className="rounded-lg border border-rule bg-paper px-3 py-1.5 transition hover:border-ink/20 hover:bg-cream disabled:opacity-40"
           >
             ← Newer
           </button>
@@ -504,7 +515,7 @@ function ChatsTab({
             type="button"
             disabled={page >= lastPage || !(sessionsPageData?.hasNext ?? false)}
             onClick={() => onPage(page + 1)}
-            className="px-3 py-1.5 rounded-lg border border-white/15 disabled:opacity-40 hover:bg-white/10 transition"
+            className="rounded-lg border border-rule bg-paper px-3 py-1.5 transition hover:border-ink/20 hover:bg-cream disabled:opacity-40"
           >
             Older →
           </button>
@@ -519,13 +530,13 @@ function ChatsTab({
 function ConnectionsTab({ sources }: { sources: DataSourcesReply["dataSources"] }) {
   if (sources.length === 0) {
     return (
-      <div className="p-10 border border-dashed border-white/10 rounded-2xl bg-white/5 text-center">
-        <p className="text-sm text-slate-400 mb-5">
+      <div className="rounded-2xl border border-dashed border-rule bg-paper p-10 text-center">
+        <p className="mb-5 text-sm text-ink-soft">
           No connections yet — add one from the data sources page.
         </p>
         <Link
           href="/datasources"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-500 shadow-lg shadow-indigo-500/30 transition active:scale-95"
+          className="inline-flex items-center gap-2 rounded-lg bg-forest px-4 py-2.5 text-[13px] font-semibold text-paper shadow-[0_14px_30px_-16px_rgba(11,59,99,0.55)] transition hover:bg-forest-deep"
         >
           Add a data source
         </Link>
@@ -534,9 +545,9 @@ function ConnectionsTab({ sources }: { sources: DataSourcesReply["dataSources"] 
   }
   return (
     <div className="space-y-3">
-      <p className="text-xs text-slate-500 mb-2">
+      <p className="mb-3 rounded-xl border border-rule bg-paper px-4 py-3 text-xs leading-5 text-ink-soft">
         Passwords are stored encrypted (AES-GCM) and stay hidden behind
-        <span className="text-slate-400"> ••••••••</span>. Revealing one requires
+        <span className="font-mono text-ink"> ••••••••</span>. Revealing one requires
         re-entering your account password.
       </p>
       {sources.map((ds) => (
@@ -726,17 +737,21 @@ function ConnectionRow({ ds }: { ds: DataSourcesReply["dataSources"][number] }) 
   }
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 overflow-hidden">
-      <div className="px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
+    <div className="overflow-hidden rounded-2xl border border-rule bg-paper shadow-[0_20px_50px_-44px_rgba(10,31,51,0.5)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-paper-deep/30 px-4 py-3">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-white truncate">
+          <p className="truncate text-sm font-medium text-ink">
             {ds.name}
-            <span className="text-xs text-slate-500 ml-2">({ds.engine})</span>
+            <span className="ml-2 font-code text-[10px] uppercase tracking-[0.1em] text-ink-soft">
+              ({ds.engine})
+            </span>
             {isSandbox && (
-              <span className="text-xs text-emerald-400/80 ml-2">sandbox</span>
+              <span className="ml-2 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+                sandbox
+              </span>
             )}
           </p>
-          <p className="text-xs text-slate-500 mt-0.5 font-mono">
+          <p className="mt-0.5 font-mono text-xs text-ink-soft">
             password: <span className="tracking-widest">••••••••</span>
           </p>
         </div>
@@ -745,7 +760,7 @@ function ConnectionRow({ ds }: { ds: DataSourcesReply["dataSources"][number] }) 
             type="button"
             onClick={() => void runTest()}
             disabled={busy}
-            className="text-xs font-medium px-3 py-1.5 rounded border border-white/15 text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-50 transition"
+            className="rounded-md border border-rule bg-paper px-3 py-1.5 text-xs font-medium text-ink transition hover:border-ink/20 hover:bg-cream disabled:opacity-50"
           >
             {busy ? "…" : "Test"}
           </button>
@@ -754,7 +769,7 @@ function ConnectionRow({ ds }: { ds: DataSourcesReply["dataSources"][number] }) 
             onClick={() => switchPanel("edit")}
             disabled={isSandbox}
             title={isSandbox ? "Sandbox sources have no stored credentials" : undefined}
-            className="text-xs font-medium px-3 py-1.5 rounded border border-white/15 text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-40 transition"
+            className="rounded-md border border-rule bg-paper px-3 py-1.5 text-xs font-medium text-ink transition hover:border-ink/20 hover:bg-cream disabled:opacity-40"
           >
             Update
           </button>
@@ -763,7 +778,7 @@ function ConnectionRow({ ds }: { ds: DataSourcesReply["dataSources"][number] }) 
             onClick={() => switchPanel("reveal")}
             disabled={isSandbox}
             title={isSandbox ? "Sandbox sources have no stored credentials" : undefined}
-            className="text-xs font-medium px-3 py-1.5 rounded border border-amber-500/40 text-amber-300/90 hover:bg-amber-500/10 disabled:opacity-40 transition"
+            className="rounded-md border border-amber-300 bg-paper px-3 py-1.5 text-xs font-medium text-amber-700 transition hover:bg-amber-50 disabled:opacity-40"
           >
             Reveal
           </button>
@@ -771,8 +786,8 @@ function ConnectionRow({ ds }: { ds: DataSourcesReply["dataSources"][number] }) 
       </div>
 
       {panel === "edit" && (
-        <div className="px-4 pb-4 pt-1 border-t border-white/10 space-y-2">
-          <p className="text-xs text-slate-500 pt-2">
+        <div className="space-y-2 border-t border-rule bg-paper-deep/20 px-4 pb-4 pt-3">
+          <p className="text-xs leading-5 text-ink-soft">
             Confirm with your WhyQL account password, then edit what should
             change — blanks keep the stored values, and the merged connection
             is tested before anything is saved.
@@ -808,14 +823,14 @@ function ConnectionRow({ ds }: { ds: DataSourcesReply["dataSources"][number] }) 
               type="button"
               onClick={() => void runUpdate()}
               disabled={busy || !updateAccountPassword}
-              className="text-xs font-medium px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-50 transition"
+              className="rounded-lg bg-forest px-4 py-2 text-xs font-semibold text-paper transition hover:bg-forest-deep disabled:opacity-50"
             >
               {busy ? "Testing & saving…" : "Save credentials"}
             </button>
             <button
               type="button"
               onClick={() => switchPanel(null)}
-              className="text-xs text-slate-400 hover:text-white px-3 py-2"
+              className="text-xs text-ink-soft hover:text-ink px-3 py-2"
             >
               Cancel
             </button>
@@ -824,10 +839,10 @@ function ConnectionRow({ ds }: { ds: DataSourcesReply["dataSources"][number] }) 
       )}
 
       {panel === "reveal" && (
-        <div className="px-4 pb-4 pt-1 border-t border-white/10 space-y-2">
+        <div className="space-y-2 border-t border-rule bg-paper-deep/20 px-4 pb-4 pt-3">
           {adoptPhase === "none" && (
             <>
-              <p className="text-xs text-slate-500 pt-2">
+              <p className="text-xs leading-5 text-ink-soft">
                 Confirm it&apos;s you — enter your WhyQL account password.
               </p>
               <input
@@ -844,14 +859,14 @@ function ConnectionRow({ ds }: { ds: DataSourcesReply["dataSources"][number] }) 
                   type="button"
                   onClick={() => void runReveal()}
                   disabled={busy || !accountPassword}
-                  className="text-xs font-medium px-4 py-2 rounded-lg bg-amber-600/90 text-white hover:bg-amber-500 disabled:opacity-50 transition"
+                  className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-amber-400 disabled:opacity-50"
                 >
                   {busy ? "Verifying…" : "Reveal"}
                 </button>
                 <button
                   type="button"
                   onClick={() => switchPanel(null)}
-                  className="text-xs text-slate-400 hover:text-white px-3 py-2"
+                  className="text-xs text-ink-soft hover:text-ink px-3 py-2"
                 >
                   Cancel
                 </button>
@@ -860,8 +875,8 @@ function ConnectionRow({ ds }: { ds: DataSourcesReply["dataSources"][number] }) 
           )}
 
           {adoptPhase === "ready" && (
-            <div className="space-y-2 pt-2">
-              <p className="text-xs text-slate-400">
+            <div className="space-y-2">
+              <p className="text-xs leading-5 text-ink-soft">
                 We&apos;ll email a 6-digit code to your account address. Verify
                 it below to choose a local password — after that, reveal works
                 with it (and you can also sign in with email + password).
@@ -870,7 +885,7 @@ function ConnectionRow({ ds }: { ds: DataSourcesReply["dataSources"][number] }) 
                 type="button"
                 onClick={() => void runAdoptInit()}
                 disabled={busy}
-                className="text-xs font-medium px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-50 transition"
+                className="rounded-lg bg-forest px-4 py-2 text-xs font-semibold text-paper transition hover:bg-forest-deep disabled:opacity-50"
               >
                 {busy ? "Sending…" : "Email me a code"}
               </button>
@@ -878,8 +893,8 @@ function ConnectionRow({ ds }: { ds: DataSourcesReply["dataSources"][number] }) 
           )}
 
           {adoptPhase === "sent" && (
-            <div className="space-y-2 pt-2">
-              <p className="text-xs text-slate-400">
+            <div className="space-y-2">
+              <p className="text-xs leading-5 text-ink-soft">
                 Code sent to your email. Enter it with the password you want to
                 adopt.
               </p>
@@ -910,14 +925,14 @@ function ConnectionRow({ ds }: { ds: DataSourcesReply["dataSources"][number] }) 
                   type="button"
                   onClick={() => void runAdoptSubmit()}
                   disabled={busy || adoptCode.length !== 6 || !adoptNewPassword}
-                  className="text-xs font-medium px-4 py-2 rounded-lg bg-amber-600/90 text-white hover:bg-amber-500 disabled:opacity-50 transition"
+                  className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-amber-400 disabled:opacity-50"
                 >
                   {busy ? "Setting…" : "Set password & reveal"}
                 </button>
                 <button
                   type="button"
                   onClick={() => switchPanel("reveal")}
-                  className="text-xs text-slate-400 hover:text-white px-3 py-2"
+                  className="text-xs text-ink-soft hover:text-ink px-3 py-2"
                 >
                   Back
                 </button>
@@ -925,22 +940,22 @@ function ConnectionRow({ ds }: { ds: DataSourcesReply["dataSources"][number] }) 
             </div>
           )}
           {revealed && (
-            <div className="mt-2 p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs font-mono space-y-1">
+            <div className="mt-2 p-3 rounded-xl border border-amber-200 bg-amber-50 text-xs font-mono space-y-1">
               <p>
-                <span className="text-amber-300/70">url:</span>{" "}
-                <span className="break-all text-slate-200">{revealed.jdbcUrl}</span>
+                <span className="text-amber-700">url:</span>{" "}
+                <span className="break-all text-ink">{revealed.jdbcUrl}</span>
               </p>
               <p>
-                <span className="text-amber-300/70">username:</span>{" "}
-                <span className="text-slate-200">{revealed.username}</span>
+                <span className="text-amber-700">username:</span>{" "}
+                <span className="text-ink">{revealed.username}</span>
               </p>
               <p className="flex items-center gap-2 flex-wrap">
-                <span className="text-amber-300/70">password:</span>{" "}
-                <span className="text-slate-200 break-all">{revealed.password}</span>
+                <span className="text-amber-700">password:</span>{" "}
+                <span className="text-ink break-all">{revealed.password}</span>
                 <button
                   type="button"
                   onClick={() => void navigator.clipboard?.writeText(revealed.password)}
-                  className="text-indigo-400 hover:text-indigo-300 font-sans"
+                  className="text-clay hover:text-forest font-sans"
                 >
                   copy
                 </button>
@@ -953,8 +968,8 @@ function ConnectionRow({ ds }: { ds: DataSourcesReply["dataSources"][number] }) 
       {feedback && (
         <div
           className={
-            "px-4 pb-3 text-xs border-t border-white/10 pt-2 " +
-            (feedback.ok ? "text-emerald-400" : "text-red-400")
+            "border-t border-rule px-4 pb-3 pt-2 text-xs " +
+            (feedback.ok ? "bg-emerald-50/60 text-emerald-700" : "bg-red-50/60 text-red-700")
           }
         >
           {feedback.text}
@@ -991,27 +1006,27 @@ function SavedTab({
 }) {
   if (loading) {
     return (
-      <div className="h-64 flex items-center justify-center text-slate-400 animate-gentle-pulse">
+      <div className="h-64 flex items-center justify-center text-ink-soft animate-gentle-pulse">
         Loading your cards…
       </div>
     );
   }
   if (cards.length === 0) {
     return (
-      <div className="p-12 border border-dashed border-white/10 rounded-2xl bg-white/5 text-center">
-        <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-500/20 text-indigo-400 mb-4">
+      <div className="rounded-2xl border border-dashed border-rule bg-paper p-12 text-center">
+        <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-cream text-clay">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
             <rect x="3" y="3" width="18" height="18" rx="2" ry="2" /><rect x="7" y="7" width="10" height="10" rx="1" ry="1" />
           </svg>
         </div>
-        <p className="text-sm text-slate-400 mb-5 max-w-xs mx-auto">
+        <p className="mx-auto mb-5 max-w-xs text-sm leading-6 text-ink-soft">
           No saved cards yet. Ask a question and hit
-          <span className="mx-1 font-medium text-white">Save to dashboard</span>
+          <span className="mx-1 font-medium text-ink">Save to dashboard</span>
           on a completed result to pin it here.
         </p>
         <Link
           href="/ask"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-500 hover:shadow-lg shadow-indigo-500/30 transition active:scale-95"
+          className="inline-flex items-center gap-2 rounded-lg bg-forest px-4 py-2.5 text-[13px] font-semibold text-paper shadow-[0_14px_30px_-16px_rgba(11,59,99,0.55)] transition hover:bg-forest-deep"
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M22 12h-4l3 3 4-4-8-9-8 9 3 4 4-4" />
@@ -1026,14 +1041,14 @@ function SavedTab({
       {cards.map((card) => (
         <div
           key={card.id}
-          className="border border-white/10 rounded-2xl bg-white/5 flex flex-col hover:border-indigo-500/50 hover:bg-white/10 transition"
+          className="flex flex-col overflow-hidden rounded-2xl border border-rule bg-paper shadow-[0_20px_50px_-44px_rgba(10,31,51,0.5)] transition hover:border-clay/40"
         >
-          <div className="p-4 border-b border-white/10 flex items-start justify-between gap-3">
+          <div className="flex items-start justify-between gap-3 border-b border-rule bg-paper-deep/30 p-4">
             <div>
-              <p className="text-sm font-medium text-white leading-snug">
+              <p className="text-sm font-medium text-ink leading-snug">
                 {card.question}
               </p>
-              <p className="text-xs text-slate-400 mt-1.5">
+              <p className="text-xs text-ink-soft mt-1.5">
                 {card.engine ? `${card.engine} • ` : ""}
                 {card.createdAt
                   ? new Date(card.createdAt).toLocaleDateString(undefined, {
@@ -1047,7 +1062,7 @@ function SavedTab({
               type="button"
               onClick={() => void onHide(card.id)}
               disabled={removingId === card.id}
-              className="text-xs font-medium px-3 py-1.5 rounded border border-white/20 text-slate-400 hover:bg-red-500/10 hover:text-red-400 hover:border-red-500/50 disabled:opacity-50 transition"
+              className="rounded-md border border-rule bg-paper px-3 py-1.5 text-xs font-medium text-ink-soft transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
               title="Remove from dashboard"
             >
               {removingId === card.id ? "…" : "Remove"}

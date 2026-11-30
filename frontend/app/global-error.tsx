@@ -1,5 +1,7 @@
 "use client";
 
+/* eslint-disable @next/next/no-img-element -- the error boundary stays dependency-free */
+
 /**
  * Root error boundary. Next renders this in place of the root layout when a
  * render error escapes, so it must provide its own <html> and <body>.
@@ -34,6 +36,18 @@ export default function GlobalError({
           }}
         >
           <div style={{ width: "100%", maxWidth: "34rem" }}>
+            <img
+              src="/whyqllogo.png"
+              alt="WhyQL"
+              width={300}
+              height={205}
+              style={{
+                display: "block",
+                width: "auto",
+                height: "2.5rem",
+                marginBottom: "1.5rem",
+              }}
+            />
             <p
               style={{
                 margin: 0,
