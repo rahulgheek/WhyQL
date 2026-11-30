@@ -437,7 +437,7 @@ The development topology is defined in `backend/compose.yaml`:
 - MailHog for OTP email inspection,
 - no local Redis by design: Cacheify is the Redis-compatible store, reachable over the RESP protocol or its HTTP data plane.
 
-The backend runs via `./mvnw spring-boot:run`; the frontend via `npm run dev`. Docker Compose is auto-started by Spring Boot in development.
+In development, the backend runs via `./mvnw spring-boot:run`; the frontend via `npm run dev`. Docker Compose is auto-started by Spring Boot in development. Production should run the packaged jar with an explicit heap cap (see the README) instead of the Maven development command, so Maven and DevTools do not stay resident.
 
 A production deployment would keep the same shape but replace each development dependency with a managed service, run multiple stateless backend replicas behind a load balancer, separate pipeline workers from the API if LLM load grows, and put a CDN in front of the Next.js frontend. The single-instance WebSocket hub is the main piece that must change first; see the system-design section.
 

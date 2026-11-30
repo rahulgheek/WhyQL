@@ -74,6 +74,32 @@ npm run dev                 # http://localhost:3000
 
 Backend GraphQL endpoint: `http://localhost:8081/graphql` · GraphiQL: `/graphiql` · MailHog UI: `http://localhost:8025` · Prometheus metrics: `/actuator/prometheus`
 
+### Production runtime
+
+`./mvnw spring-boot:run` is the development path: it keeps Maven and Spring
+Boot DevTools in the process tree, which can add several hundred MB of
+resident memory. On a server, build the jar and run it directly:
+
+```bash
+cd backend
+./mvnw -DskipTests package
+java -Xms256m -Xmx512m \
+  -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=64m -Xss512k \
+  -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:+ExitOnOutOfMemoryError \
+  -jar target/whyql-0.0.1-SNAPSHOT.jar
+```
+
+Use roughly half of the container/host RAM for `-Xmx` (512m on a 1 GB
+server, 1g on 2 GB) and leave the rest for metaspace, code cache, threads,
+and native buffers. Set `SPRING_DOCKER_COMPOSE_ENABLED=false` on the server
+so Spring Boot never starts the development Postgres/Kafka/MailHog
+containers.
+
+The Actuator health endpoint is deliberately local-only: database, Redis,
+and mail probes are disabled, and Boot 4.1 has no Kafka health indicator, so
+a platform health check does not open connections to managed services.
+Kafka topic creation is a one-time startup action.
+
 ### Environment variables (backend/.env)
 
 | Variable | Purpose |
@@ -90,6 +116,8 @@ Backend GraphQL endpoint: `http://localhost:8081/graphql` · GraphiQL: `/graphiq
 | `KAFKA_BOOTSTRAP`, `SERVER_PORT` | Kafka broker / backend port (defaults `localhost:9092`, `8081`) |
 | `SPRING_KAFKA_SECURITY_PROTOCOL` / `SPRING_KAFKA_PROPERTIES_SASL_*` | Kafka SASL/TLS for managed brokers (CA auto-injected from `certificate/`) |
 | `SPRING_DOCKER_COMPOSE_ENABLED` | `true` starts `compose.yaml`; `false` for cloud-only deployments |
+| `DB_POOL_MAX` / `DB_POOL_MIN` | Hikari connection-pool cap (defaults `8` / `2`) |
+| `SPRING_GRAPHQL_GRAPHIQL_ENABLED` | `false` disables the GraphiQL schema explorer in production |
 | `WHYQL_CORS_ALLOWED_ORIGINS` / `WHYQL_OAUTH_RETURN_TO` | Frontend origin and OAuth callback allowlist |
 | `WHYQL_SANDBOX_UPLOAD_ENABLED` | Opt-in SQL-file upload (default `false`) |
 

@@ -48,13 +48,15 @@ public class JobEventPublisher {
   }
 
   public void publishQueryExecuted(Job job) {
+    // Leave queryPlanJson null: the event() helper reads it from the job, so
+    // passing the result JSON here would duplicate the largest payload field.
     publish(JobTopics.QUERY_EXECUTED, JobTopics.QUERY_EXECUTED_DLQ,
-        event(job, JobStatus.EXECUTING, null, job.getResultJson()));
+        event(job, JobStatus.EXECUTING, null, null));
   }
 
   public void publishAnalysisRequested(Job job) {
     publish(JobTopics.ANALYSIS_REQUESTED, JobTopics.ANALYSIS_REQUESTED_DLQ,
-        event(job, JobStatus.ANALYZING, null, job.getResultJson()));
+        event(job, JobStatus.ANALYZING, null, null));
   }
 
   private JobEvent event(Job job, JobStatus status, String errorMessage,

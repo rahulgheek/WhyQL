@@ -27,8 +27,9 @@ import com.whyql.whyql.auth.store.HttpRefreshTokenStore;
 
 /**
  * Verifies the HTTP-bridge refresh-token transport against a mocked Cacheify
- * data plane: the 30-day TTL on create, atomic GETDEL consumption (including
- * the tolerant result envelope), nil → empty parity, and DELETE on revoke.
+ * data plane: the 30-day TTL on create, GET-then-DEL consumption (GETDEL is
+ * not in Cacheify's supported command set), single-winner semantics when two
+ * callers race, nil → empty parity, and DELETE on revoke.
  */
 class HttpRefreshTokenStoreTest {
 
@@ -67,14 +68,20 @@ class HttpRefreshTokenStoreTest {
   }
 
   @Test
-  void consumeReadsAndDeletesViaGetdel() {
+  void consumeReadsThenDeletes() {
     Harness h = harness();
     h.server.expect(once(), requestTo(BASE + "/api/data/rdb_1/command"))
         .andExpect(method(HttpMethod.POST))
         .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer rk_testkey"))
-        .andExpect(jsonPath("$.command").value("GETDEL"))
+        .andExpect(jsonPath("$.command").value("GET"))
         .andExpect(jsonPath("$.args[0]").value(rawKeyHash("tok")))
         .andRespond(withSuccess("{\"success\":true,\"data\":\"user-42\"}",
+            MediaType.APPLICATION_JSON));
+    h.server.expect(once(), requestTo(BASE + "/api/data/rdb_1/command"))
+        .andExpect(method(HttpMethod.POST))
+        .andExpect(jsonPath("$.command").value("DEL"))
+        .andExpect(jsonPath("$.args[0]").value(rawKeyHash("tok")))
+        .andRespond(withSuccess("{\"success\":true,\"data\":{\"result\":1}}",
             MediaType.APPLICATION_JSON));
 
     assertThat(h.store.consume("tok")).contains("user-42");
@@ -87,17 +94,37 @@ class HttpRefreshTokenStoreTest {
     h.server.expect(once(), requestTo(BASE + "/api/data/rdb_1/command"))
         .andRespond(withSuccess("{\"success\":true,\"data\":{\"result\":\"user-42\"}}",
             MediaType.APPLICATION_JSON));
+    h.server.expect(once(), requestTo(BASE + "/api/data/rdb_1/command"))
+        .andRespond(withSuccess("{\"success\":true,\"data\":{\"result\":1}}",
+            MediaType.APPLICATION_JSON));
 
     assertThat(h.store.consume("tok")).contains("user-42");
+    h.server.verify();
+  }
+
+  @Test
+  void consumeLosesWhenAnotherCallerDeletesFirst() {
+    Harness h = harness();
+    h.server.expect(once(), requestTo(BASE + "/api/data/rdb_1/command"))
+        .andRespond(withSuccess("{\"success\":true,\"data\":\"user-42\"}",
+            MediaType.APPLICATION_JSON));
+    h.server.expect(once(), requestTo(BASE + "/api/data/rdb_1/command"))
+        .andRespond(withSuccess("{\"success\":true,\"data\":{\"result\":0}}",
+            MediaType.APPLICATION_JSON));
+
+    assertThat(h.store.consume("tok")).isEmpty();
+    h.server.verify();
   }
 
   @Test
   void consumeNilReadsAsEmpty() {
     Harness h = harness();
     h.server.expect(once(), requestTo(BASE + "/api/data/rdb_1/command"))
+        .andExpect(jsonPath("$.command").value("GET"))
         .andRespond(withSuccess("{\"success\":true,\"data\":null}", MediaType.APPLICATION_JSON));
 
     assertThat(h.store.consume("tok")).isEmpty();
+    h.server.verify();
   }
 
   @Test

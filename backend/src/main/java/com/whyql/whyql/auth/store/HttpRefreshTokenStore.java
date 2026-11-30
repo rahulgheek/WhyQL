@@ -18,7 +18,8 @@ import org.springframework.web.client.RestTemplate;
  * transport and the service layer never learns the difference.
  *
  * <p>create  -> PUT  /api/data/{dbId}/strings/{sha}  (userId value, 30d TTL in ms)</p>
- * <p>consume -> POST /api/data/{dbId}/command {"GETDEL",[key]} (atomic read+delete)</p>
+ * <p>consume -> GET then DEL via /api/data/{dbId}/command (Cacheify's
+ *              command set does not include GETDEL)</p>
  * <p>revoke  -> DELETE /api/data/{dbId}/keys/{sha}</p>
  *
  * <p>No {@link RedisKeySpace} mapping on this plane: Cacheify isolates per
@@ -58,9 +59,32 @@ public class HttpRefreshTokenStore implements RefreshTokenStore {
 
   @Override
   public Optional<String> consume(String plainToken) {
-    // GETDEL = atomic read-and-delete, one round trip, nil when absent.
-    Object result = cacheify.command("GETDEL", List.of(key(plainToken)));
-    return Optional.ofNullable(result == null ? null : String.valueOf(result));
+    String key = key(plainToken);
+    Object value = cacheify.command("GET", List.of(key));
+    if (value == null) {
+      return Optional.empty();
+    }
+    // GETDEL is not in Cacheify's supported command set. GET then DEL is two
+    // round trips, so two refreshes can read the same value; only the caller
+    // whose DEL actually removed the key may consume it.
+    Long deleted = numberOf(cacheify.command("DEL", List.of(key)));
+    return deleted != null && deleted == 1L
+        ? Optional.of(String.valueOf(value))
+        : Optional.empty();
+  }
+
+  private static Long numberOf(Object result) {
+    if (result instanceof Number n) {
+      return n.longValue();
+    }
+    if (result == null) {
+      return 0L;
+    }
+    try {
+      return Long.parseLong(String.valueOf(result));
+    } catch (NumberFormatException e) {
+      return 0L;
+    }
   }
 
   @Override

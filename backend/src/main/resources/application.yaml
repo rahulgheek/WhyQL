@@ -1,6 +1,13 @@
 spring:
   application:
     name: whyql
+  datasource:
+    hikari:
+      # Single-server default: keep the pool small. Each connection costs a
+      # Postgres backend plus JVM buffers, and the pipeline only needs a few
+      # concurrent connections. Override with DB_POOL_MAX/DB_POOL_MIN.
+      maximum-pool-size: ${DB_POOL_MAX:8}
+      minimum-idle: ${DB_POOL_MIN:2}
   docker:
     compose:
       # Cloud deployments must never start local containers, even if .env is
@@ -45,7 +52,9 @@ spring:
 
   graphql:
     graphiql:
-      enabled: true
+      # Development default; set SPRING_GRAPHQL_GRAPHIQL_ENABLED=false in
+      # production so the schema explorer is not served there.
+      enabled: ${SPRING_GRAPHQL_GRAPHIQL_ENABLED:true}
     # Boot 4.1 auto-config: the WS endpoint (graphql-transport-ws, used for
     # subscriptions) is only registered when an explicit path is set.
     websocket:
@@ -113,26 +122,38 @@ whyql:
 
 cacheify:
   # ── Cacheify (managed Redis-compatible memory) — WhyQL's Redis ──────────
-  # One database, one scoped credential, one connection string. There is NO
-  # second transport to pick between: any native Redis client (Spring's
-  # StringRedisTemplate, redis-cli, ioredis, redis-py, …) dials the RESP
-  # gateway unchanged as
-  #   redis://:<your-key>@<gateway-host>:<port>/0
-  # — the password slot IS the database's active API key, db stays /0.
-  # The connection lives ONLY in the environment (Boot relaxed binding),
-  # never here:  SPRING_DATA_REDIS_URL=redis://:rk_…@host:port/0
-  # With enabled=true the gateway owns the keyspace and the app maps every
-  # logical whyql:* key into the required rh:<namespace>:* ownership prefix
-  # (scoped keys enforced server-side). Auth material (the key) is never
-  # committed and never logged.
+  # Two transports, same stores:
+  #   redis (default): RESP gateway, one database-scoped API key, URL
+  #     redis://:<rk_ scoped key>@<gateway-host>:<port>/0, db stays /0.
+  #   http: platform data plane, explicit database id in every path
+  #     /api/data/<dbId>/... — useful when the gateway cannot route a
+  #     legacy unscoped key. Select with CACHEIFY_TRANSPORT=http and set
+  #     CACHEIFY_BASE_URL, CACHEIFY_DATABASE_ID, CACHEIFY_API_KEY.
+  # Auth material is read from the environment only, never committed/logged.
   enabled: ${CACHEIFY_ENABLED:false}
   namespace: ${CACHEIFY_NAMESPACE:whyql}
+  transport: ${CACHEIFY_TRANSPORT:redis}
+  base-url: ${CACHEIFY_BASE_URL:}
+  database-id: ${CACHEIFY_DATABASE_ID:}
+  api-key: ${CACHEIFY_API_KEY:}
 
 management:
   endpoints:
     web:
       exposure:
         include: health,info,prometheus,metrics
+  health:
+    # Keep the platform health check local. Each dependency probe opens a
+    # connection to Aiven/Cacheify/Brevo and burns compute, so do not probe
+    # managed services here; use metrics and alerts for dependency health.
+    # Boot 4.1 does not auto-configure a Kafka health indicator; Kafka topic
+    # creation is a one-time startup action, not a periodic check.
+    db:
+      enabled: false
+    redis:
+      enabled: false
+    mail:
+      enabled: false
   endpoint:
     health:
       show-details: when-authorized
