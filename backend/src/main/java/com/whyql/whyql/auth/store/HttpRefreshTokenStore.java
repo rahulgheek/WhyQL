@@ -7,6 +7,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
@@ -36,6 +37,10 @@ public class HttpRefreshTokenStore implements RefreshTokenStore {
   private final CacheifyHttpSupport cacheify;
   private final java.util.function.Supplier<String> tokenSupplier;
 
+  // Two constructors exist (the second is a test hook), so Spring cannot infer
+  // the injection point. Without @Autowired it falls back to a no-arg
+  // constructor and fails with "No default constructor found".
+  @Autowired
   public HttpRefreshTokenStore(RestTemplate cacheifyRestTemplate,
                                @Value("${cacheify.base-url}") String baseUrl,
                                @Value("${cacheify.database-id}") String dbId,
