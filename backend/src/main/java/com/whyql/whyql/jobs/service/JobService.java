@@ -32,6 +32,10 @@ public class JobService {
     job.setDataSourceId(dataSourceId);
     job.setOwnerUserId(ownerUserId);
     job.setQuestion(question);
+    // Carry the conversation link: pipeline consumers record the user and
+    // assistant messages against this session. Without it every ask looks
+    // sessionless and the chat history stays empty.
+    job.setChatSessionId(chatSessionId);
     job.setStatus(JobStatus.QUEUED);
     job.setAttempt(0);
     job.setMaxAttempts(3);

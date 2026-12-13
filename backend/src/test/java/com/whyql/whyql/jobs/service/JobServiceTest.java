@@ -50,6 +50,18 @@ class JobServiceTest {
   }
 
   @Test
+  void createJobKeepsChatSessionLink() {
+    when(jobRepository.save(any(Job.class)))
+        .thenAnswer(inv -> inv.getArgument(0));
+
+    UUID sessionId = UUID.randomUUID();
+    Job job = jobService.createJob(UUID.randomUUID(), "user-1", "how many rows?", sessionId);
+
+    // Pipeline consumers only record chat messages when this link survives.
+    org.junit.jupiter.api.Assertions.assertEquals(sessionId, job.getChatSessionId());
+  }
+
+  @Test
   void findByIdThrowsWhenJobMissing() {
     when(jobRepository.findById(any(UUID.class))).thenReturn(Optional.empty());
 
