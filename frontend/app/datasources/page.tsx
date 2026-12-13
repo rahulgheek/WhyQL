@@ -4,16 +4,51 @@ import { useState } from "react";
 import Link from "next/link";
 import { useDataSources, useAddDataSource } from "@/lib/graphql";
 
-/** Which URL schemes each engine's JDBC driver accepts. */
+/** Canonical JDBC prefix each engine's driver requires. */
 const ENGINE_SCHEME: Record<string, string> = {
   POSTGRES: "jdbc:postgresql://",
   MYSQL: "jdbc:mysql://",
+};
+
+/**
+ * URL prefixes users realistically paste from provider dashboards. Plain
+ * postgres:// / postgresql:// / mysql:// strings and the jdbc:postgres://
+ * shorthand are converted to the canonical JDBC prefix on submit.
+ */
+const ENGINE_URL_PREFIXES: Record<string, string[]> = {
+  POSTGRES: ["jdbc:postgresql://", "jdbc:postgres://", "postgresql://", "postgres://"],
+  MYSQL: ["jdbc:mysql://", "mysql://"],
+};
+
+const ENGINE_LABEL: Record<string, string> = {
+  POSTGRES: "PostgreSQL",
+  MYSQL: "MySQL",
 };
 
 export interface UrlCheck {
   level: "ok" | "warn" | "error";
   /** Prose shown under the field; '' when nothing to say. */
   message: string;
+}
+
+function matchedPrefix(engine: string, url: string): string | undefined {
+  const lower = url.toLowerCase();
+  return ENGINE_URL_PREFIXES[engine]?.find((prefix) => lower.startsWith(prefix));
+}
+
+/**
+ * Converts an accepted provider URL into the exact jdbc: prefix the backend
+ * accepts. Mismatched engines are left untouched so validation can explain
+ * the problem instead of silently rewriting the URL.
+ */
+export function normalizeJdbcUrl(engine: string, rawUrl: string): string {
+  const url = rawUrl.trim();
+  const scheme = ENGINE_SCHEME[engine];
+  const prefix = matchedPrefix(engine, url);
+  if (!scheme || !prefix) {
+    return url;
+  }
+  return scheme + url.slice(prefix.length);
 }
 
 /**
@@ -26,21 +61,39 @@ export function checkJdbcUrl(engine: string, rawUrl: string): UrlCheck {
   if (!url) return { level: "error", message: "JDBC URL is required." };
 
   const scheme = ENGINE_SCHEME[engine];
-  if (url.startsWith("jdbc:") && !url.startsWith(scheme)) {
-    const actual = url.slice(5, url.indexOf("://") + 3);
-    return {
-      level: "error",
-      message: `This is a ${actual || "unknown-driver"} URL but the engine selected above is ${engine}. Either fix the URL prefix or switch the engine.`,
-    };
+  if (!scheme) {
+    return { level: "error", message: `Unknown engine "${engine}".` };
   }
-  if (!url.startsWith(scheme)) {
+
+  const ownPrefix = matchedPrefix(engine, url);
+  if (!ownPrefix) {
+    const otherEngine = Object.keys(ENGINE_SCHEME).find(
+      (candidate) => candidate !== engine && matchedPrefix(candidate, url),
+    );
+    if (otherEngine) {
+      const otherLabel = ENGINE_LABEL[otherEngine] ?? otherEngine;
+      const ownLabel = ENGINE_LABEL[engine] ?? engine;
+      return {
+        level: "error",
+        message: `This is a ${otherLabel} URL, but ${ownLabel} is selected. Switch the engine to ${otherLabel}, or change the URL prefix to ${scheme}.`,
+      };
+    }
+    if (url.toLowerCase().startsWith("jdbc:")) {
+      const schemeEnd = url.indexOf("://");
+      const actual = schemeEnd > 0 ? url.slice(5, schemeEnd + 3) : "unknown-driver";
+      return {
+        level: "error",
+        message: `This URL uses ${actual}, which ${ENGINE_LABEL[engine] ?? engine} does not accept. Expected ${scheme}.`,
+      };
+    }
+    const providerExample = scheme.replace("jdbc:", "");
     return {
       level: "error",
-      message: `Must start with ${scheme} — the driver accepts no other scheme for ${engine}.`,
+      message: `Must start with ${scheme} — or paste a ${ENGINE_LABEL[engine] ?? engine} URL like ${providerExample}host/database and it will be converted.`,
     };
   }
 
-  const rest = url.slice(scheme.length);
+  const rest = url.slice(ownPrefix.length);
   if (url.includes(" ")) {
     return { level: "error", message: "The URL cannot contain spaces." };
   }
@@ -94,7 +147,10 @@ export function checkJdbcUrl(engine: string, rawUrl: string): UrlCheck {
     };
   }
 
-  return { level: "ok", message: "Looks structurally valid — the live connection test runs on submit." };
+  const okMessage = ownPrefix === scheme
+    ? "Looks structurally valid — the live connection test runs on submit."
+    : `Looks valid — it will be saved with the ${scheme} prefix.`;
+  return { level: "ok", message: okMessage };
 }
 
 /** Rough private-IP detection for hostnames entered as raw dotted numbers. */
@@ -113,6 +169,7 @@ export default function DataSourcesPage() {
   const [jdbcUrl, setJdbcUrl] = useState("jdbc:postgresql://localhost:5432/");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [publicAccess, setPublicAccess] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -126,20 +183,23 @@ export default function DataSourcesPage() {
     e.preventDefault();
     setError("");
     setSuccess("");
+    const normalizedUrl = normalizeJdbcUrl(engine, jdbcUrl);
+    setJdbcUrl(normalizedUrl);
     try {
       await addDataSource({
         variables: {
           name,
           engine,
-          jdbcUrl,
-          username: username || null,
-          password: password || null,
+          jdbcUrl: normalizedUrl,
+          username: publicAccess ? null : username || null,
+          password: publicAccess ? null : password || null,
         },
       });
       setSuccess("Data source added. Connection was tested before saving.");
       setName("");
       setUsername("");
       setPassword("");
+      setPublicAccess(false);
     } catch (err: any) {
       setError(err.message || "Failed to add data source");
     }
@@ -238,27 +298,51 @@ export default function DataSourcesPage() {
                   </p>
                 )}
               </div>
+              <div className="rounded-lg border border-rule bg-paper-deep/40 px-3 py-2.5">
+                <label htmlFor="public-access" className="flex cursor-pointer items-start gap-2.5">
+                  <input
+                    id="public-access"
+                    type="checkbox"
+                    checked={publicAccess}
+                    onChange={(e) => setPublicAccess(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-forest"
+                  />
+                  <span className="text-[12px] leading-5 text-ink-soft">
+                    <span className="block font-semibold text-ink">
+                      Public database — no username or password
+                    </span>
+                    Check this when the database allows anonymous or
+                    unauthenticated read access.
+                  </span>
+                </label>
+              </div>
               <div className="grid gap-4 lg:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-[12px] font-semibold text-ink">
-                    Username
+                  <label htmlFor="datasource-username" className="mb-1.5 block text-[12px] font-semibold text-ink">
+                    Username <span className="font-normal text-ink-soft">(optional)</span>
                   </label>
                   <input
+                    id="datasource-username"
                     type="text"
                     value={username}
+                    disabled={publicAccess}
                     onChange={(e) => setUsername(e.target.value)}
-                    className="input-refined"
+                    placeholder={publicAccess ? "Not required" : ""}
+                    className="input-refined disabled:cursor-not-allowed disabled:opacity-50"
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-[12px] font-semibold text-ink">
-                    Password
+                  <label htmlFor="datasource-password" className="mb-1.5 block text-[12px] font-semibold text-ink">
+                    Password <span className="font-normal text-ink-soft">(optional)</span>
                   </label>
                   <input
+                    id="datasource-password"
                     type="password"
                     value={password}
+                    disabled={publicAccess}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="input-refined"
+                    placeholder={publicAccess ? "Not required" : ""}
+                    className="input-refined disabled:cursor-not-allowed disabled:opacity-50"
                   />
                 </div>
               </div>
@@ -387,8 +471,17 @@ function ConnectionManual({ engine }: { engine: string }) {
               ({scheme.startsWith("jdbc:postgresql") ? " jdbc:postgresql://" : " jdbc:mysql://"} here)
             </li>
             <li>
+              Plain provider URLs such as <code className="font-mono text-ink">postgres://</code>,
+              <code className="font-mono text-ink">postgresql://</code> and
+              <code className="font-mono text-ink">mysql://</code> are converted to the JDBC prefix on save
+            </li>
+            <li>
               Username/Password belong in the two fields below the URL — never attach
               <code className="font-mono text-ink"> user=…</code> or password values into the URL itself
+            </li>
+            <li>
+              Public/anonymous databases: tick <em className="text-ink">Public database</em> and leave
+              the credential fields empty
             </li>
           </ul>
         </div>
@@ -415,7 +508,7 @@ function ConnectionManual({ engine }: { engine: string }) {
             Not valid
           </h4>
           <ul className="space-y-1.5 text-xs text-ink-soft">
-            <li><code className="font-mono text-red-600">postgresql://host/db</code> — missing <code className="font-mono text-ink">jdbc:</code> prefix</li>
+            <li><code className="font-mono text-red-600">jdbc:sqlserver://host/db</code> — only PostgreSQL and MySQL URLs are supported</li>
             <li><code className="font-mono text-red-600">{scheme}host</code> — no <code className="font-mono text-ink">/database</code> part</li>
             <li><code className="font-mono text-red-600">jdbc:postgresql://host/db</code> chosen while engine = MySQL (scheme must match)</li>
             <li><code className="font-mono text-red-600">{scheme}localhost:3306/db</code> for a <em className="text-ink">cloud</em> database — localhost is your own machine, the app cannot reach its DB until it runs in local mode</li>
