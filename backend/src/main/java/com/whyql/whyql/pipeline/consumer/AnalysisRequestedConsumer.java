@@ -4,7 +4,6 @@ import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
 import com.whyql.whyql.chat.service.ChatService;
@@ -13,6 +12,7 @@ import com.whyql.whyql.datasource.domain.ResultEnvelope;
 import com.whyql.whyql.datasource.domain.SchemaSnapshot;
 import com.whyql.whyql.datasource.domain.TabularResult;
 import com.whyql.whyql.jobs.domain.Job;
+import com.whyql.whyql.jobs.domain.JobStatus;
 import com.whyql.whyql.jobs.event.JobEvent;
 import com.whyql.whyql.jobs.event.JobTopics;
 import com.whyql.whyql.jobs.service.JobService;
@@ -57,7 +57,6 @@ public class AnalysisRequestedConsumer {
     this.chatService = chatService;
   }
 
-  @KafkaListener(topics = JobTopics.ANALYSIS_REQUESTED, groupId = "whyql-query")
   public void onAnalysisRequested(String payload) {
     JobEvent event;
     try {
@@ -71,6 +70,11 @@ public class AnalysisRequestedConsumer {
     log.info("Stage 4 (complete) for job {}", jobId);
     try {
       Job job = jobService.findById(jobId);
+      if (!isExpectedStatus(job.getStatus())) {
+        log.info("Skipping duplicate analysis.requested for job {} in status {}",
+            jobId, job.getStatus());
+        return;
+      }
       // Narrative answers, decided by the router: QUERY_AND_EXPLAIN reasons
       // over the executed evidence rows. Null route = legacy job from before
       // the router existed → phrase-matching fallback. A narrator failure
@@ -109,6 +113,10 @@ public class AnalysisRequestedConsumer {
       }
     }
     memorizeExemplar(jobId, jobService.findById(jobId));
+  }
+
+  private static boolean isExpectedStatus(JobStatus status) {
+    return status == JobStatus.EXECUTING || status == JobStatus.ANALYZING;
   }
 
   /** Narrative for why-questions, absorbed; null keeps the plain table. */

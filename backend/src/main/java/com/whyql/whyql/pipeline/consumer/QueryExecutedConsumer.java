@@ -4,10 +4,10 @@ import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
 import com.whyql.whyql.jobs.domain.Job;
+import com.whyql.whyql.jobs.domain.JobStatus;
 import com.whyql.whyql.jobs.event.JobEvent;
 import com.whyql.whyql.jobs.event.JobTopics;
 import com.whyql.whyql.jobs.service.JobEventPublisher;
@@ -38,7 +38,6 @@ public class QueryExecutedConsumer {
     this.objectMapper = objectMapper;
   }
 
-  @KafkaListener(topics = JobTopics.QUERY_EXECUTED, groupId = "whyql-query")
   public void onQueryExecuted(String payload) {
     JobEvent event;
     try {
@@ -51,9 +50,20 @@ public class QueryExecutedConsumer {
     UUID jobId = event.jobId();
     log.info("Stage 3 (analysis handoff) for job {}", jobId);
     Job job = jobService.findById(jobId);
+    if (!isExpectedStatus(job.getStatus())) {
+      log.info("Skipping duplicate query.executed for job {} in status {}",
+          jobId, job.getStatus());
+      return;
+    }
     job.markAnalyzing();
     jobService.save(job);
 
     jobEventPublisher.publishAnalysisRequested(job);
+  }
+
+  private static boolean isExpectedStatus(JobStatus status) {
+    return status == JobStatus.QUEUED
+        || status == JobStatus.VALIDATING
+        || status == JobStatus.EXECUTING;
   }
 }

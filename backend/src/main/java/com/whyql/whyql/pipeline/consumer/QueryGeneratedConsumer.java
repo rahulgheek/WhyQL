@@ -7,7 +7,6 @@ import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
 import com.whyql.whyql.datasource.domain.QueryPlan;
@@ -15,6 +14,7 @@ import com.whyql.whyql.datasource.domain.ResultEnvelope;
 import com.whyql.whyql.datasource.domain.SchemaSnapshot;
 import com.whyql.whyql.datasource.domain.TabularResult;
 import com.whyql.whyql.jobs.domain.Job;
+import com.whyql.whyql.jobs.domain.JobStatus;
 import com.whyql.whyql.jobs.event.JobEvent;
 import com.whyql.whyql.jobs.event.JobTopics;
 import com.whyql.whyql.jobs.service.JobEventPublisher;
@@ -50,7 +50,6 @@ public class QueryGeneratedConsumer {
     this.objectMapper = objectMapper;
   }
 
-  @KafkaListener(topics = JobTopics.QUERY_GENERATED, groupId = "whyql-query")
   public void onQueryGenerated(String payload) {
     JobEvent event;
     try {
@@ -63,6 +62,11 @@ public class QueryGeneratedConsumer {
     UUID jobId = event.jobId();
     log.info("Stage 2 (validation+execution) for job {}", jobId);
     Job job = jobService.findById(jobId);
+    if (!isExpectedStatus(job.getStatus())) {
+      log.info("Skipping duplicate query.generated for job {} in status {}",
+          jobId, job.getStatus());
+      return;
+    }
 
     try {
       if (event.queryPlanJson() == null || event.queryPlanJson().isBlank()) {
@@ -144,5 +148,11 @@ public class QueryGeneratedConsumer {
       jobService.save(job);
       jobEventPublisher.notifyFailed(job);
     }
+  }
+
+  private static boolean isExpectedStatus(JobStatus status) {
+    return status == JobStatus.QUEUED
+        || status == JobStatus.GENERATING
+        || status == JobStatus.VALIDATING;
   }
 }

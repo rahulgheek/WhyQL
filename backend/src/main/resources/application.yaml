@@ -122,6 +122,24 @@ whyql:
     # SQL-file upload executes user-supplied DDL inside the app database.
     # Off by default for deployments; enable only where sandbox demos are wanted.
     upload-enabled: ${WHYQL_SANDBOX_UPLOAD_ENABLED:false}
+  broker:
+    # Rust Event Broker pipeline transport. false keeps the existing Kafka path.
+    # Requires BROKER_API_KEY when true; the key is never committed or logged.
+    enabled: ${BROKER_ENABLED:false}
+    url: "${BROKER_URL:https://rust-event-broker.bot-keep.xyz}"
+    api-key: ${BROKER_API_KEY:}
+    # query.requested becomes whyql.query.requested on the broker.
+    topic-prefix: ${BROKER_TOPIC_PREFIX:whyql}
+    consumer-group-prefix: ${BROKER_CONSUMER_GROUP_PREFIX:whyql}
+    # group = multiple workers share a topic; stream = single subscriber via SSE.
+    consumer-mode: ${BROKER_CONSUMER_MODE:group}
+    consumer-id: ${BROKER_CONSUMER_ID:}
+    ack-timeout-ms: ${BROKER_ACK_TIMEOUT_MS:300000}
+    poll-max-events: ${BROKER_POLL_MAX_EVENTS:10}
+    poll-interval-ms: ${BROKER_POLL_INTERVAL_MS:500}
+    request-timeout-ms: ${BROKER_REQUEST_TIMEOUT_MS:10000}
+    max-retries: ${BROKER_MAX_RETRIES:5}
+    retry-base-delay-ms: ${BROKER_RETRY_BASE_DELAY_MS:250}
   auth:
     oauth:
       # Exact URLs the browser may be redirected back to after a provider login

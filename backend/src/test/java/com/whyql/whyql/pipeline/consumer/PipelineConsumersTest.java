@@ -136,6 +136,7 @@ class PipelineConsumersTest {
 
   @Test
   void queryGeneratedConsumerValidatesExecutesAndHandsOff() {
+    job.setStatus(JobStatus.VALIDATING);
     job.setQueryPlanJson(objectMapper.writeValueAsString(new QueryPlan(
         Engine.POSTGRES, "SELECT 1", "", List.of(), List.of())));
 
@@ -156,6 +157,7 @@ class PipelineConsumersTest {
 
   @Test
   void queryGeneratedConsumerFailsOnValidationError() {
+    job.setStatus(JobStatus.VALIDATING);
     job.setQueryPlanJson(objectMapper.writeValueAsString(new QueryPlan(
         Engine.POSTGRES, "DELETE FROM x", "", List.of(), List.of())));
 
@@ -173,6 +175,7 @@ class PipelineConsumersTest {
 
   @Test
   void queryGeneratedConsumerFailsWhenPlanJsonMissing() {
+    job.setStatus(JobStatus.VALIDATING);
     new QueryGeneratedConsumer(jobService, queryService, jobEventPublisher,
         objectMapper).onQueryGenerated(payload());
 
@@ -183,6 +186,7 @@ class PipelineConsumersTest {
 
   @Test
   void queryGeneratedConsumerExecutesPrimaryThenSections() {
+    job.setStatus(JobStatus.VALIDATING);
     QueryPlan.PlanSection summary = new QueryPlan.PlanSection("summary", "SELECT 1");
     QueryPlan.PlanSection trend = new QueryPlan.PlanSection("trend", "SELECT 2");
     QueryPlan plan = new QueryPlan(
@@ -228,6 +232,7 @@ class PipelineConsumersTest {
 
   @Test
   void queryGeneratedConsumerDropsSectionThatRepeatsPrimary() {
+    job.setStatus(JobStatus.VALIDATING);
     QueryPlan plan = new QueryPlan(
         Engine.POSTGRES, "SELECT 1", "", List.of(), List.of(),
         List.of(new QueryPlan.PlanSection("same answer", "SELECT 1")));
@@ -248,6 +253,7 @@ class PipelineConsumersTest {
 
   @Test
   void queryGeneratedConsumerWithholdsOversizedSectionWithCount() {
+    job.setStatus(JobStatus.VALIDATING);
     QueryPlan plan = new QueryPlan(
         Engine.POSTGRES, "SELECT * FROM big_table", "", List.of(), List.of());
     job.setQueryPlanJson(objectMapper.writeValueAsString(plan));
@@ -274,6 +280,7 @@ class PipelineConsumersTest {
 
   @Test
   void queryGeneratedConsumerCountFailureStillCompletesWithoutRows() {
+    job.setStatus(JobStatus.VALIDATING);
     QueryPlan plan = new QueryPlan(
         Engine.POSTGRES, "SELECT * FROM big_table", "", List.of(), List.of());
     job.setQueryPlanJson(objectMapper.writeValueAsString(plan));
@@ -298,6 +305,7 @@ class PipelineConsumersTest {
 
   @Test
   void queryExecutedConsumerMarksAnalyzingAndPublishes() {
+    job.setStatus(JobStatus.EXECUTING);
     new QueryExecutedConsumer(jobService, jobEventPublisher, objectMapper)
         .onQueryExecuted(payload());
 

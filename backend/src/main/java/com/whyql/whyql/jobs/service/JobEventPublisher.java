@@ -6,7 +6,6 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
 import com.whyql.whyql.jobs.domain.Job;
@@ -26,13 +25,13 @@ public class JobEventPublisher {
 
   private static final Logger log = LoggerFactory.getLogger(JobEventPublisher.class);
 
-  private final KafkaTemplate<String, String> kafkaTemplate;
+  private final JobEventTransport transport;
   private final ObjectMapper objectMapper;
   private final ApplicationEventPublisher applicationEvents;
 
-  public JobEventPublisher(KafkaTemplate<String, String> kafkaTemplate,
+  public JobEventPublisher(JobEventTransport transport,
       ObjectMapper objectMapper, ApplicationEventPublisher applicationEvents) {
-    this.kafkaTemplate = kafkaTemplate;
+    this.transport = transport;
     this.objectMapper = objectMapper;
     this.applicationEvents = applicationEvents;
   }
@@ -76,18 +75,21 @@ public class JobEventPublisher {
   }
 
   private void publish(String topic, String dlqTopic, JobEvent event) {
-    String key = event.jobId() == null ? null : event.jobId().toString();
+    String eventId = event.jobId() == null ? null
+        : event.jobId() + ":" + topic;
     try {
       String payload = objectMapper.writeValueAsString(event);
-      kafkaTemplate.send(topic, key, payload);
-      log.info("Published {} to {}", key, topic);
+      transport.send(topic, eventId, payload);
+      log.info("Published {} to {}", eventId, topic);
     } catch (Exception e) {
       log.error("Publishing to {} failed, falling back to {}", topic, dlqTopic, e);
       try {
         String payload = objectMapper.writeValueAsString(event);
-        kafkaTemplate.send(dlqTopic, key, payload);
+        String dlqEventId = event.jobId() == null ? null
+            : event.jobId() + ":" + dlqTopic;
+        transport.send(dlqTopic, dlqEventId, payload);
       } catch (Exception dlqFailure) {
-        log.error("DLQ fallback to {} also failed for {}", dlqTopic, key, dlqFailure);
+        log.error("DLQ fallback to {} also failed for {}", dlqTopic, eventId, dlqFailure);
       }
     } finally {
       // Best-effort in-process notification for local listeners (GraphQL

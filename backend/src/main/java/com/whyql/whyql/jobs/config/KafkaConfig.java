@@ -15,6 +15,7 @@ import org.apache.kafka.common.config.SslConfigs;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -46,6 +47,8 @@ import com.whyql.whyql.jobs.event.JobTopics;
  * stall a job after the API had already accepted it.
  */
 @Configuration
+@ConditionalOnProperty(name = "whyql.broker.enabled", havingValue = "false",
+    matchIfMissing = true)
 public class KafkaConfig {
 
   private static final String CA_RESOURCE = "certificate/kafka_ca.pem";

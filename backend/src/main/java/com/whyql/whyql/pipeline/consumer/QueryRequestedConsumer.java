@@ -5,7 +5,6 @@ import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
 import com.whyql.whyql.chat.service.ChatService;
@@ -13,6 +12,7 @@ import com.whyql.whyql.datasource.domain.QueryPlan;
 import com.whyql.whyql.datasource.domain.SchemaSnapshot;
 import com.whyql.whyql.datasource.domain.TabularResult;
 import com.whyql.whyql.jobs.domain.Job;
+import com.whyql.whyql.jobs.domain.JobStatus;
 import com.whyql.whyql.jobs.event.JobEvent;
 import com.whyql.whyql.jobs.event.JobTopics;
 import com.whyql.whyql.jobs.service.JobEventPublisher;
@@ -50,7 +50,6 @@ public class QueryRequestedConsumer {
     this.chatService = chatService;
   }
 
-  @KafkaListener(topics = JobTopics.QUERY_REQUESTED, groupId = "whyql-query")
   public void onQueryRequested(String payload) {
     JobEvent event;
     try {
@@ -63,6 +62,11 @@ public class QueryRequestedConsumer {
     UUID jobId = event.jobId();
     log.info("Stage 1 (generation) for job {}", jobId);
     Job job = jobService.findById(jobId);
+    if (job.getStatus() != JobStatus.QUEUED) {
+      log.info("Skipping duplicate query.requested for job {} in status {}",
+          jobId, job.getStatus());
+      return;
+    }
     if (job.getChatSessionId() != null) {
       chatService.recordUserMessage(job.getChatSessionId(), job.getOwnerUserId(),
           job.getQuestion(), jobId);

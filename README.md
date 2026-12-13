@@ -20,7 +20,7 @@
 
 ## How it works
 
-Every question is an event-driven pipeline. Each stage topic has a symmetric DLQ topic, so failed publishes are never silently dropped.
+Every question is an event-driven pipeline. Each stage topic has a symmetric DLQ topic, so failed publishes are never silently dropped. Kafka is the default transport; set `BROKER_ENABLED=true` to use the hosted Rust Event Broker instead (no Kafka cluster needed).
 
 ```
 askQuestion (GraphQL mutation)
@@ -37,11 +37,11 @@ askQuestion (GraphQL mutation)
  jobUpdates (GraphQL subscription → frontend, live stage + progress streaming)
 ```
 
-The backend is a [Spring Modulith](https://docs.spring.io/spring-modulith/) with 15 bounded contexts (`auth`, `datasource`, `schema`, `rag`, `query`, `jobs`, `pipeline`, `chat`, `board`, `dashboard`, `analysis`, `visualization`, `audit`, `integration`, `shared`); Modulith events are forwarded to Kafka between stages.
+The backend is a [Spring Modulith](https://docs.spring.io/spring-modulith/) with 15 bounded contexts (`auth`, `datasource`, `schema`, `rag`, `query`, `jobs`, `pipeline`, `chat`, `board`, `dashboard`, `analysis`, `visualization`, `audit`, `integration`, `shared`); stage events travel between modules over Kafka, or over the hosted Rust Event Broker when `BROKER_ENABLED=true`.
 
 ## Stack
 
-**Backend** — Java 21 · Spring Boot 4 · Spring Modulith · Spring AI (Groq / OpenAI-compatible) · Spring GraphQL (queries, mutations, `graphql-transport-ws` subscriptions) · Kafka (KRaft) · PostgreSQL + Flyway · Redis-compatible Cacheify memory (OTP + refresh tokens + rate limiting) · pgvector (RAG embeddings) · Resilience4j (circuit breaker / retry / rate limiter on all LLM calls) · Micrometer + Prometheus
+**Backend** — Java 21 · Spring Boot 4 · Spring Modulith · Spring AI (Groq / OpenAI-compatible) · Spring GraphQL (queries, mutations, `graphql-transport-ws` subscriptions) · Kafka (KRaft) or the hosted Rust Event Broker (HTTP + SSE) · PostgreSQL + Flyway · Redis-compatible Cacheify memory (OTP + refresh tokens + rate limiting) · pgvector (RAG embeddings) · Resilience4j (circuit breaker / retry / rate limiter on all LLM calls) · Micrometer + Prometheus
 
 **Frontend** — Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · Apollo Client (HTTP + graphql-ws) · ECharts · Three.js (landing visuals)
 
@@ -65,6 +65,7 @@ Prereqs: **Docker** (Compose is auto-started by Spring Boot), **Java 21**, **Nod
 cd backend
 # create backend/.env with GROQ_API_KEY, MAIL_*, OAuth client ids (see table below)
 ./mvnw spring-boot:run      # Postgres+pgvector, Kafka, MailHog via compose; Cacheify via .env
+                            # (Kafka container is unused when BROKER_ENABLED=true)
 
 # 2. Frontend
 cd frontend
@@ -108,6 +109,63 @@ and mail probes are disabled, and Boot 4.1 has no Kafka health indicator, so
 a platform health check does not open connections to managed services.
 Kafka topic creation is a one-time startup action.
 
+### Pipeline transport: Kafka or hosted Rust Event Broker
+
+Kafka remains the default. To run the stage pipeline over the
+[hosted Rust Event Broker](https://rust-event-broker.bot-keep.xyz) instead, set:
+
+```bash
+BROKER_ENABLED=true
+BROKER_URL=https://rust-event-broker.bot-keep.xyz
+BROKER_API_KEY=eb_live_...
+```
+
+`BROKER_API_KEY` is sent only as an `Authorization: Bearer ...` header — never
+as a query parameter, and never logged. Keep it in the gitignored `backend/.env`.
+Request a WhyQL-scoped key with create, publish, and consume rights on the
+`whyql.*` topics; rotate any key that has been pasted into chat or shared.
+
+Logical stage names are namespaced on the broker:
+
+| Logical stage | Broker topic | DLQ | Consumer group |
+|---|---|---|---|
+| `query.requested` | `whyql.query.requested` | `whyql.query.requested.dlq` | `whyql-query-requested` |
+| `query.generated` | `whyql.query.generated` | `whyql.query.generated.dlq` | `whyql-query-generated` |
+| `query.executed` | `whyql.query.executed` | `whyql.query.executed.dlq` | `whyql-query-executed` |
+| `analysis.requested` | `whyql.analysis.requested` | `whyql.analysis.requested.dlq` | `whyql-analysis-requested` |
+| `schema.ingestion.requested` | `whyql.schema.ingestion.requested` | `whyql.schema.ingestion.requested.dlq` | — (provisioned, not consumed yet) |
+
+Startup creates these topics idempotently (a `409 already exists` is success)
+and fails fast when the key is rejected. Publish failures retry network errors,
+`429`, and `5xx` with exponential backoff and jitter, then fall back to the
+stage DLQ; `400`, `401`, `403`, `404`, and `413` are not retried.
+
+`BROKER_CONSUMER_MODE=group` (default) joins one consumer group per stage, so
+several backend instances split the work and each event is acked only after its
+handler succeeds. The lease defaults to five minutes so a slow LLM or query
+stage is not redelivered mid-flight; raise `BROKER_ACK_TIMEOUT_MS` if your
+slowest stage can exceed it. `stream` uses SSE for a single subscriber and is
+intended for one instance only. `BROKER_CONSUMER_ID` pins the worker id;
+otherwise a host + random suffix is used.
+
+Run the backend normally — it is both producer and consumer:
+
+```bash
+cd backend
+./mvnw spring-boot:run
+```
+
+The live broker smoke test is opt-in and skips when the key is absent:
+
+```bash
+cd backend
+BROKER_API_KEY=eb_live_... ./mvnw -Dtest=BrokerLiveIntegrationTest test
+```
+
+The broker caps event payloads at about 1 MiB. WhyQL result sections are
+size-limited, but very wide results can approach that cap; a `413` is not
+retried and falls back to the DLQ for inspection.
+
 ### Environment variables (backend/.env)
 
 | Variable | Purpose |
@@ -123,6 +181,9 @@ Kafka topic creation is a one-time startup action.
 | `SPRING_DATA_REDIS_URL` / `CACHEIFY_ENABLED` / `CACHEIFY_NAMESPACE` | Cacheify Redis-compatible connection (RESP URL with the `rk_` key as password) |
 | `KAFKA_BOOTSTRAP`, `SERVER_PORT` | Kafka broker / backend port (defaults `localhost:9092`, `8081`) |
 | `SPRING_KAFKA_SECURITY_PROTOCOL` / `SPRING_KAFKA_PROPERTIES_SASL_*` | Kafka SASL/TLS for managed brokers (CA auto-injected from `certificate/`) |
+| `BROKER_ENABLED` / `BROKER_URL` / `BROKER_API_KEY` | `true` sends the stage pipeline over the hosted Rust Event Broker instead of Kafka (key required) |
+| `BROKER_TOPIC_PREFIX` / `BROKER_CONSUMER_GROUP_PREFIX` / `BROKER_CONSUMER_MODE` | Broker namespacing (default `whyql`) and consumer mode (`group`; `stream` = single instance) |
+| `BROKER_CONSUMER_ID` / `BROKER_ACK_TIMEOUT_MS` / `BROKER_POLL_*` / `BROKER_MAX_RETRIES` / `BROKER_RETRY_BASE_DELAY_MS` | Optional broker worker id, lease, polling, and retry tuning |
 | `SPRING_DOCKER_COMPOSE_ENABLED` | `true` starts `compose.yaml`; `false` for cloud-only deployments |
 | `DB_POOL_MAX` / `DB_POOL_MIN` | Hikari connection-pool cap (defaults `8` / `2`) |
 | `SPRING_GRAPHQL_GRAPHIQL_ENABLED` | `false` disables the GraphiQL schema explorer in production |
@@ -137,13 +198,18 @@ Frontend overrides (see `frontend/.env.example`): `NEXT_PUBLIC_API_URL` (default
 cd backend && ./mvnw test    # Testcontainers-based integration suites (no .env leakage: dotenv is disabled under Surefire)
 ```
 
-Tests pin their own secrets with `@DynamicPropertySource` and prove the JDBC adapter works on **both** PostgreSQL and MySQL, plus Kafka pipeline behavior.
+Tests pin their own secrets with `@DynamicPropertySource` and prove the JDBC adapter works on **both** PostgreSQL and MySQL, plus Kafka pipeline behavior. The hosted-broker smoke test is skipped unless `BROKER_API_KEY` is set:
+
+```bash
+cd backend && BROKER_API_KEY=eb_live_... ./mvnw -Dtest=BrokerLiveIntegrationTest test
+```
 
 ## Project layout
 
 ```
 backend/
   src/main/java/com/whyql/whyql/     Spring Modulith — 15 bounded-context modules
+  src/main/java/com/whyql/whyql/shared/broker/  Rust Event Broker HTTP/SSE client
   src/main/resources/graphql/        schema.graphqls (canonical API contract)
   src/main/resources/db/migration/   Flyway migrations (schema owner; Hibernate only validates)
   compose.yaml                       dev infra: pgvector, Kafka, MailHog (Cacheify provides Redis)

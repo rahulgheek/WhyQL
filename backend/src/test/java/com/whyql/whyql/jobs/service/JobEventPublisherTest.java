@@ -2,46 +2,43 @@ package com.whyql.whyql.jobs.service;
 
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import java.time.Instant;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
+import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.kafka.core.KafkaTemplate;
 
 import com.whyql.whyql.jobs.domain.Job;
 import com.whyql.whyql.jobs.domain.JobStatus;
 import com.whyql.whyql.jobs.event.JobEvent;
 import com.whyql.whyql.jobs.event.JobTopics;
 
-import org.springframework.context.ApplicationEventPublisher;
-
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Unit tests for the Kafka event publisher: correct topic + DLQ fallback when
- * the primary publish fails.
+ * Unit tests for the stage event publisher: stable event ids, correct topic,
+ * and DLQ fallback when the primary publish fails.
  */
 class JobEventPublisherTest {
 
-  private KafkaTemplate<String, String> kafkaTemplate;
+  private JobEventTransport transport;
   private ApplicationEventPublisher applicationEvents;
   private JobEventPublisher publisher;
 
   private Job job;
 
   @BeforeEach
-  @SuppressWarnings("unchecked")
   void setUp() {
-    kafkaTemplate = mock(KafkaTemplate.class);
+    transport = mock(JobEventTransport.class);
     applicationEvents = mock(ApplicationEventPublisher.class);
-    publisher = new JobEventPublisher(kafkaTemplate, new ObjectMapper(), applicationEvents);
+    publisher = new JobEventPublisher(transport, new ObjectMapper(), applicationEvents);
 
     job = new Job();
     job.setId(UUID.randomUUID());
@@ -51,52 +48,53 @@ class JobEventPublisherTest {
     job.setStatus(JobStatus.QUEUED);
     job.setQueryPlanJson("{\"queryText\":\"SELECT 1\"}");
     job.setResultJson("{\"rows\":[]}");
+  }
 
-    when(kafkaTemplate.send(anyString(), anyString(), anyString()))
-        .thenReturn(null);
+  private String eventId(String logicalTopic) {
+    return job.getId() + ":" + logicalTopic;
   }
 
   @Test
-  void publishQueryRequestedSendsToQueryRequestedTopic() {
+  void publishQueryRequestedSendsToQueryRequestedTopic() throws Exception {
     publisher.publishQueryRequested(job);
 
-    verify(kafkaTemplate).send(eq(JobTopics.QUERY_REQUESTED),
-        eq(job.getId().toString()), anyString());
+    verify(transport).send(eq(JobTopics.QUERY_REQUESTED),
+        eq(eventId(JobTopics.QUERY_REQUESTED)), anyString());
   }
 
   @Test
-  void publishQueryGeneratedCarriesPlanJson() {
+  void publishQueryGeneratedCarriesPlanJson() throws Exception {
     publisher.publishQueryGenerated(job);
 
-    verify(kafkaTemplate).send(eq(JobTopics.QUERY_GENERATED),
-        eq(job.getId().toString()), anyString());
+    verify(transport).send(eq(JobTopics.QUERY_GENERATED),
+        eq(eventId(JobTopics.QUERY_GENERATED)), anyString());
   }
 
   @Test
-  void publishQueryExecutedCarriesResultJson() {
+  void publishQueryExecutedCarriesResultJson() throws Exception {
     publisher.publishQueryExecuted(job);
 
-    verify(kafkaTemplate).send(eq(JobTopics.QUERY_EXECUTED),
-        eq(job.getId().toString()), anyString());
+    verify(transport).send(eq(JobTopics.QUERY_EXECUTED),
+        eq(eventId(JobTopics.QUERY_EXECUTED)), anyString());
   }
 
   @Test
-  void publishAnalysisRequestedSendsToAnalysisTopic() {
+  void publishAnalysisRequestedSendsToAnalysisTopic() throws Exception {
     publisher.publishAnalysisRequested(job);
 
-    verify(kafkaTemplate).send(eq(JobTopics.ANALYSIS_REQUESTED),
-        eq(job.getId().toString()), anyString());
+    verify(transport).send(eq(JobTopics.ANALYSIS_REQUESTED),
+        eq(eventId(JobTopics.ANALYSIS_REQUESTED)), anyString());
   }
 
   @Test
-  void publishFallsBackToDlqWhenPrimarySendFails() {
-    when(kafkaTemplate.send(eq(JobTopics.QUERY_REQUESTED), anyString(), anyString()))
-        .thenThrow(new RuntimeException("broker down"));
+  void publishFallsBackToDlqWhenPrimarySendFails() throws Exception {
+    doThrow(new RuntimeException("broker down")).when(transport)
+        .send(eq(JobTopics.QUERY_REQUESTED), anyString(), anyString());
 
     publisher.publishQueryRequested(job);
 
-    verify(kafkaTemplate).send(eq(JobTopics.QUERY_REQUESTED_DLQ),
-        eq(job.getId().toString()), anyString());
+    verify(transport).send(eq(JobTopics.QUERY_REQUESTED_DLQ),
+        eq(eventId(JobTopics.QUERY_REQUESTED_DLQ)), anyString());
   }
 
   @Test
@@ -115,13 +113,12 @@ class JobEventPublisherTest {
   }
 
   @Test
-  void eventJsonCarriesStatusAndSnakeCaseFreeKeys() {
+  void eventJsonCarriesStatusAndSnakeCaseFreeKeys() throws Exception {
     publisher.publishQueryRequested(job);
 
-    org.mockito.ArgumentCaptor<String> captor =
-        org.mockito.ArgumentCaptor.forClass(String.class);
-    verify(kafkaTemplate).send(eq(JobTopics.QUERY_REQUESTED),
-        eq(job.getId().toString()), captor.capture());
+    ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
+    verify(transport).send(eq(JobTopics.QUERY_REQUESTED),
+        eq(eventId(JobTopics.QUERY_REQUESTED)), captor.capture());
     String payload = captor.getValue();
 
     assert payload.contains("\"QUEUED\"");
@@ -129,7 +126,7 @@ class JobEventPublisherTest {
   }
 
   @Test
-  void freshJobStillPublishesWithoutPlanAndResult() {
+  void freshJobStillPublishesWithoutPlanAndResult() throws Exception {
     Job bare = new Job();
     bare.setId(UUID.randomUUID());
     bare.setOwnerUserId("user-2");
@@ -137,11 +134,10 @@ class JobEventPublisherTest {
     bare.setQuestion("bare question");
     bare.setStatus(JobStatus.QUEUED);
 
-    org.mockito.ArgumentCaptor<String> captor =
-        org.mockito.ArgumentCaptor.forClass(String.class);
+    ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
     publisher.publishQueryExecuted(bare);
-    verify(kafkaTemplate).send(eq(JobTopics.QUERY_EXECUTED),
-        eq(bare.getId().toString()), captor.capture());
+    verify(transport).send(eq(JobTopics.QUERY_EXECUTED),
+        eq(bare.getId() + ":" + JobTopics.QUERY_EXECUTED), captor.capture());
 
     assert captor.getValue().contains("\"question\":\"bare question\"");
   }
@@ -150,8 +146,7 @@ class JobEventPublisherTest {
   void publishAlsoNotifiesLocalListeners() {
     publisher.publishQueryRequested(job);
 
-    org.mockito.ArgumentCaptor<JobEvent> eventCaptor =
-        org.mockito.ArgumentCaptor.forClass(JobEvent.class);
+    ArgumentCaptor<JobEvent> eventCaptor = ArgumentCaptor.forClass(JobEvent.class);
     verify(applicationEvents).publishEvent(eventCaptor.capture());
     assert eventCaptor.getValue().jobId().equals(job.getId());
     assert eventCaptor.getValue().status() == JobStatus.QUEUED;
@@ -161,23 +156,20 @@ class JobEventPublisherTest {
   void notifyNeedsClarificationEmitsTerminalInProcessEvent() {
     publisher.notifyNeedsClarification(job);
 
-    org.mockito.ArgumentCaptor<JobEvent> eventCaptor =
-        org.mockito.ArgumentCaptor.forClass(JobEvent.class);
+    ArgumentCaptor<JobEvent> eventCaptor = ArgumentCaptor.forClass(JobEvent.class);
     verify(applicationEvents).publishEvent(eventCaptor.capture());
     assert eventCaptor.getValue().status() == JobStatus.NEEDS_CLARIFICATION;
-    // In-process only: no Kafka send must happen for the local notification.
-    Mockito.verifyNoMoreInteractions(kafkaTemplate);
+    verifyNoMoreInteractions(transport);
   }
 
   @Test
   void notifyCompletedEmitsCompletedWithResult() {
     publisher.notifyCompleted(job);
 
-    org.mockito.ArgumentCaptor<JobEvent> eventCaptor =
-        org.mockito.ArgumentCaptor.forClass(JobEvent.class);
+    ArgumentCaptor<JobEvent> eventCaptor = ArgumentCaptor.forClass(JobEvent.class);
     verify(applicationEvents).publishEvent(eventCaptor.capture());
     assert eventCaptor.getValue().status() == JobStatus.COMPLETED;
     assert eventCaptor.getValue().resultJson().equals(job.getResultJson());
-    Mockito.verifyNoMoreInteractions(kafkaTemplate);
+    verifyNoMoreInteractions(transport);
   }
 }
