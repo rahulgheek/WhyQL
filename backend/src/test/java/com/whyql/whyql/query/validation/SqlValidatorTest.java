@@ -79,6 +79,52 @@ class SqlValidatorTest {
   }
 
   @Test
+  void parenthesizedJoinInFromIsValid() {
+    SchemaSnapshot snap = snapshot("customers", "orders");
+    SqlValidator.ValidationResult result = validate(
+        "SELECT c.name, o.total "
+            + "FROM (customers c JOIN orders o ON c.id = o.customer_id) LIMIT 10", snap);
+    assertThat(result.valid()).isTrue();
+    assertThat(result.errors()).isEmpty();
+  }
+
+  @Test
+  void unknownTableInsideParenthesizedJoinIsRejected() {
+    SchemaSnapshot snap = snapshot("customers");
+    SqlValidator.ValidationResult result = validate(
+        "SELECT c.id FROM (customers c JOIN ghost_table g ON c.id = g.id) LIMIT 10", snap);
+    assertThat(result.valid()).isFalse();
+    assertThat(result.errors()).anyMatch(e -> e.contains("ghost_table"));
+  }
+
+  @Test
+  void derivedTableInsideParenthesizedJoinIsChecked() {
+    SchemaSnapshot snap = snapshot("customers");
+    SqlValidator.ValidationResult result = validate(
+        "SELECT c.id FROM (customers c "
+            + "JOIN (SELECT id FROM ghost_table) x ON x.id = c.id) LIMIT 10", snap);
+    assertThat(result.valid()).isFalse();
+    assertThat(result.errors()).anyMatch(e -> e.contains("ghost_table"));
+  }
+
+  @Test
+  void hiddenColumnInsideParenthesizedJoinIsRejected() {
+    SchemaSnapshot snap = snapshot("customers", "orders");
+    SqlValidator.ValidationResult result = validate(
+        "SELECT c.id FROM (customers c JOIN orders o ON o.ssn = c.name) LIMIT 10", snap);
+    assertThat(result.valid()).isFalse();
+    assertThat(result.errors()).anyMatch(e -> e.contains("Hidden column"));
+  }
+
+  @Test
+  void crossJoinInsideParenthesizedFromIsRejected() {
+    SchemaSnapshot snap = snapshot("customers", "orders");
+    SqlValidator.ValidationResult result = validate(
+        "SELECT c.id FROM (customers c CROSS JOIN orders o) LIMIT 10", snap);
+    assertThat(result.valid()).isFalse();
+  }
+
+  @Test
   void hiddenColumnInsideDerivedTableIsRejected() {
     SchemaSnapshot snap = snapshot("orders");
     SqlValidator.ValidationResult result = validate(

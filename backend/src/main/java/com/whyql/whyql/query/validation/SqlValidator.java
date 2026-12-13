@@ -16,6 +16,9 @@ import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import net.sf.jsqlparser.statement.ParenthesedStatement;
 import net.sf.jsqlparser.statement.Statement;
 import net.sf.jsqlparser.statement.Statements;
+import net.sf.jsqlparser.statement.select.FromItem;
+import net.sf.jsqlparser.statement.select.Join;
+import net.sf.jsqlparser.statement.select.ParenthesedFromItem;
 import net.sf.jsqlparser.statement.select.ParenthesedSelect;
 import net.sf.jsqlparser.statement.select.PlainSelect;
 import net.sf.jsqlparser.statement.select.Select;
@@ -320,9 +323,28 @@ public class SqlValidator {
     if (item == null) {
       return;
     }
+    if (depth > MAX_SUBQUERY_DEPTH) {
+      errors.add("Query nesting too deep");
+      return;
+    }
     if (item instanceof net.sf.jsqlparser.schema.Table t) {
       if (t.getName() != null) {
         tables.add(t.getName());
+      }
+      return;
+    }
+    if (item instanceof ParenthesedFromItem paren) {
+      // Parenthesized join tree: FROM (a JOIN b ON ...). Walk its left item
+      // and every join's right item, since JSqlParser keeps these nested
+      // rather than flattening them into the enclosing PlainSelect.
+      tablesInFromItem(paren.getFromItem(), tables, errors, depth + 1);
+      var nestedJoins = paren.getJoins();
+      if (nestedJoins != null) {
+        for (var join : nestedJoins) {
+          if (join != null && join.getRightItem() != null) {
+            tablesInFromItem(join.getRightItem(), tables, errors, depth + 1);
+          }
+        }
       }
       return;
     }
@@ -369,21 +391,41 @@ public class SqlValidator {
     if (ps.getWhere() != null) {
       extractColumnsFromExpression(ps.getWhere(), columns);
     }
-    var joins = ps.getJoins();
-    if (joins != null) {
-      for (var join : joins) {
-        try {
-          if (join != null && join.getOnExpression() != null) {
-            extractColumnsFromExpression(join.getOnExpression(), columns);
-          }
-        } catch (Exception e) {
-          // Skip joins that can't be introspected
-        }
-      }
-    }
+    extractJoinColumns(ps.getJoins(), columns);
+    collectParenthesedJoinColumns(ps.getFromItem(), columns, depth);
 
     // Derived tables in FROM/JOIN bring their own column references.
     forEachFromSubquery(ps, depth, inner -> collectColumnsInSelect(inner, columns, depth + 1));
+  }
+
+  /** Columns referenced by ON conditions, including joins nested in parentheses. */
+  private void extractJoinColumns(List<Join> joins, Set<String> columns) {
+    if (joins == null) return;
+    for (var join : joins) {
+      try {
+        if (join != null && join.getOnExpression() != null) {
+          extractColumnsFromExpression(join.getOnExpression(), columns);
+        }
+      } catch (Exception e) {
+        // Skip joins that can't be introspected
+      }
+    }
+  }
+
+  private void collectParenthesedJoinColumns(FromItem item, Set<String> columns, int depth) {
+    if (!(item instanceof ParenthesedFromItem paren) || depth > MAX_SUBQUERY_DEPTH) {
+      return;
+    }
+    extractJoinColumns(paren.getJoins(), columns);
+    collectParenthesedJoinColumns(paren.getFromItem(), columns, depth + 1);
+    var nestedJoins = paren.getJoins();
+    if (nestedJoins != null) {
+      for (var join : nestedJoins) {
+        if (join != null) {
+          collectParenthesedJoinColumns(join.getRightItem(), columns, depth + 1);
+        }
+      }
+    }
   }
 
   /** From-items of this select that may carry derived tables (FROM item + JOIN rights). */
@@ -410,26 +452,48 @@ public class SqlValidator {
   private void forEachFromSubquery(net.sf.jsqlparser.statement.select.PlainSelect ps,
       int depth,
       java.util.function.Consumer<net.sf.jsqlparser.statement.select.PlainSelect> action) {
-    for (net.sf.jsqlparser.statement.select.FromItem item : fromItemsOf(ps)) {
-      if (!(item instanceof net.sf.jsqlparser.statement.select.ParenthesedSelect paren)) {
-        continue;
+    for (FromItem item : fromItemsOf(ps)) {
+      visitFromSubqueries(item, depth, action);
+    }
+  }
+
+  private void visitFromSubqueries(FromItem item, int depth,
+      java.util.function.Consumer<net.sf.jsqlparser.statement.select.PlainSelect> action) {
+    if (item == null || depth > MAX_SUBQUERY_DEPTH) {
+      return;
+    }
+    if (item instanceof ParenthesedFromItem paren) {
+      // Parenthesized join tree: recurse into both sides so derived tables
+      // nested inside FROM (a JOIN (SELECT ...) b ON ...) are not skipped.
+      visitFromSubqueries(paren.getFromItem(), depth + 1, action);
+      var nestedJoins = paren.getJoins();
+      if (nestedJoins != null) {
+        for (var join : nestedJoins) {
+          if (join != null) {
+            visitFromSubqueries(join.getRightItem(), depth + 1, action);
+          }
+        }
       }
-      try {
-        net.sf.jsqlparser.statement.select.Select inner = paren.getSelect();
-        if (inner == null || inner == (net.sf.jsqlparser.statement.select.Select) paren) {
-          continue;
-        }
-        var innerLeaves = resolveLeaves(inner, depth + 1);
-        if (innerLeaves == null) {
-          continue;
-        }
-        for (var leaf : innerLeaves) {
-          action.accept(leaf);
-          forEachFromSubquery(leaf, depth + 1, action);
-        }
-      } catch (Exception e) {
-        // Unresolvable nested shapes are reported by the table collector.
+      return;
+    }
+    if (!(item instanceof net.sf.jsqlparser.statement.select.ParenthesedSelect paren)) {
+      return;
+    }
+    try {
+      net.sf.jsqlparser.statement.select.Select inner = paren.getSelect();
+      if (inner == null || inner == (net.sf.jsqlparser.statement.select.Select) paren) {
+        return;
       }
+      var innerLeaves = resolveLeaves(inner, depth + 1);
+      if (innerLeaves == null) {
+        return;
+      }
+      for (var leaf : innerLeaves) {
+        action.accept(leaf);
+        forEachFromSubquery(leaf, depth + 1, action);
+      }
+    } catch (Exception e) {
+      // Unresolvable nested shapes are reported by the table collector.
     }
   }
 
@@ -533,18 +597,35 @@ public class SqlValidator {
   private void checkForCrossJoins(
       net.sf.jsqlparser.statement.select.PlainSelect ps, List<String> errors) {
     if (ps == null) return;
-    var joins = ps.getJoins();
-    if (joins != null) {
-      for (var join : joins) {
-        try {
-          if (join != null && join.isCross()) {
-            if (join.getOnExpression() == null) {
-              errors.add("Unconstrained cross join not allowed");
-            }
-          }
-        } catch (Exception e) {
-          // JSqlParser may not fully support CROSS JOIN introspection
-          errors.add("Cross join detected");
+    checkJoinsForCross(ps.getJoins(), errors);
+    checkParenthesedJoinsForCross(ps.getFromItem(), errors, 0);
+  }
+
+  private void checkJoinsForCross(List<Join> joins, List<String> errors) {
+    if (joins == null) return;
+    for (var join : joins) {
+      try {
+        if (join != null && join.isCross() && join.getOnExpression() == null) {
+          errors.add("Unconstrained cross join not allowed");
+        }
+      } catch (Exception e) {
+        // JSqlParser may not fully support CROSS JOIN introspection
+        errors.add("Cross join detected");
+      }
+    }
+  }
+
+  private void checkParenthesedJoinsForCross(FromItem item, List<String> errors, int depth) {
+    if (!(item instanceof ParenthesedFromItem paren) || depth > MAX_SUBQUERY_DEPTH) {
+      return;
+    }
+    checkJoinsForCross(paren.getJoins(), errors);
+    checkParenthesedJoinsForCross(paren.getFromItem(), errors, depth + 1);
+    var nestedJoins = paren.getJoins();
+    if (nestedJoins != null) {
+      for (var join : nestedJoins) {
+        if (join != null) {
+          checkParenthesedJoinsForCross(join.getRightItem(), errors, depth + 1);
         }
       }
     }
